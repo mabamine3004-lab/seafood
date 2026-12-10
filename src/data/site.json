@@ -1,0 +1,90 @@
+{
+  "restaurantName": "Salt & Tide",
+  "tagline": "The day’s catch, cooked over fire and served beside the sea.",
+  "siteUrl": "https://saltandtide.example.com",
+  "seo": {
+    "titleSuffix": "Coastal seafood from the day boats",
+    "description": "Seasonal seafood, local day-boat fish and harbour-side dining at Salt & Tide in Seabrook. Explore the menu and request a table.",
+    "ogImage": "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=80"
+  },
+  "cuisine": "Coastal seafood",
+  "priceRange": "$$$",
+  "hero": {
+    "imageUrl": "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&q=80",
+    "imageAlt": "Atlantic waves rolling towards the rocky coast at first light",
+    "width": 1600,
+    "height": 1000,
+    "primaryCtaLabel": "Book a table",
+    "secondaryCtaLabel": "See the menu"
+  },
+  "about": {
+    "heading": "A small restaurant shaped by a working coast",
+    "storyTitle": "Our story",
+    "storyBody": "Salt & Tide began with a simple idea: serve the fish our neighbours land that morning, in a room where everyone feels welcome. Our menus follow the boats and the seasons, with vegetables from nearby farms and bread baked in the village.",
+    "chefTitle": "Chef Mara Ellison",
+    "chefBody": "Mara grew up shellfish picking along this stretch of coast. After fifteen years in busy city kitchens, she came home to cook with restraint: a hot grill, good butter, sharp citrus and seafood that needs very little else.",
+    "sourcingTitle": "Local boats, lighter footprint",
+    "sourcingBody": "We buy directly from small day boats and pay fairly for a varied catch, not just the familiar species. Our oysters come from a nearby regenerative farm, and every part of the fish is used in the kitchen.",
+    "imageUrl": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80",
+    "imageAlt": "White sand and clear water along a quiet stretch of coast",
+    "width": 1200,
+    "height": 900
+  },
+  "diningRoomImage": {
+    "imageUrl": "https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&q=80",
+    "imageAlt": "Warmly lit dining room with linen-set tables and timber chairs",
+    "width": 1400,
+    "height": 1000
+  },
+  "reservations": {
+    "heading": "Reserve your place by the water",
+    "intro": "Tell us when you would like to join us. We will contact you to confirm availability.",
+    "timeSlots": ["17:00", "17:30", "18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00"],
+    "maxGuests": 12
+  },
+  "visit": {
+    "heading": "Find us where the harbour meets the sea",
+    "address": {
+      "street": "14 Harbour Lane",
+      "city": "Seabrook",
+      "region": "Cornwall",
+      "postalCode": "TR11 2QA",
+      "country": "GB"
+    },
+    "phoneDisplay": "+44 (0)1326 555 014",
+    "phoneHref": "tel:+441326555014",
+    "whatsappDigits": "441326555014",
+    "hours": [
+      {
+        "days": "Tuesday to Thursday",
+        "open": "17:00",
+        "close": "22:00",
+        "schemaSpec": "Tu,We,Th"
+      },
+      {
+        "days": "Friday and Saturday",
+        "open": "12:00",
+        "close": "22:30",
+        "schemaSpec": "Fr,Sa"
+      },
+      {
+        "days": "Sunday",
+        "open": "12:00",
+        "close": "20:00",
+        "schemaSpec": "Su"
+      }
+    ],
+    "mapLabel": "Coastal map placeholder",
+    "mapCoordinatesLabel": "50.1528° N, 5.0656° W · Seabrook harbour"
+  },
+  "social": [
+    {
+      "label": "Instagram",
+      "href": "https://www.instagram.com/"
+    },
+    {
+      "label": "Facebook",
+      "href": "https://www.facebook.com/"
+    }
+  ]
+}
