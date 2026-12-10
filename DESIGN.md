@@ -5,6 +5,9 @@ description: Design system for a coastal seafood restaurant website pairing deep
 colors:
   primary: "#0D2235"
   primary-container: "#16344E"
+  primary-frosted: "rgba(13, 34, 53, 0.96)"
+  primary-scrim: "rgba(13, 34, 53, 0.88)"
+  primary-transparent: "rgba(13, 34, 53, 0)"
   on-primary: "#F7F9FA"
   secondary: "#465A69"
   on-secondary: "#FFFFFF"
@@ -32,6 +35,12 @@ typography:
   hero-display:
     fontFamily: Newsreader
     fontSize: 64px
+    fontWeight: 500
+    lineHeight: 1.02
+    letterSpacing: -0.025em
+  hero-display-compact:
+    fontFamily: Newsreader
+    fontSize: 44px
     fontWeight: 500
     lineHeight: 1.02
     letterSpacing: -0.025em
@@ -92,7 +101,29 @@ spacing:
   3xl: 64px
   section-gap: 96px
   container-gutter: 24px
+  container-max: 1200px
+  header-height: 80px
+  control-min: 48px
+  control-padding: 14px
+  input-padding: 12px
+  prose-measure: 640px
+  border-thin: 1px
+  focus-ring: 2px
+  focus-offset: 2px
+  header-blur: 8px
+motion:
+  reveal-duration: 420ms
+  interaction-duration: 180ms
+  reveal-distance: 16px
+  ease-out: "cubic-bezier(0.22, 1, 0.36, 1)"
 components:
+  site-header:
+    backgroundColor: "{colors.primary-frosted}"
+    textColor: "{colors.on-primary}"
+  hero-scrim:
+    backgroundColor: "{colors.primary-scrim}"
+  hero-scrim-clear:
+    backgroundColor: "{colors.primary-transparent}"
   button-primary:
     backgroundColor: "{colors.tertiary}"
     textColor: "{colors.on-tertiary}"
@@ -179,14 +210,14 @@ Every color role is calibrated for WCAG AA contrast (`>= 4.5:1` for normal text,
 
 Typography enforces a strict **2-family** pairing and **3-size body discipline** below the hero:
 
-- **Headings (`Newsreader`)**: High-craft editorial serif with variable optical sizing. Used for the hero `<h1>` (`clamp(2.75rem, 6vw, 4.75rem)`, `-0.025em` tracking), navbar wordmark (`22px`, weight `600`), section `<h2>` headings (`clamp(1.875rem, 3.2vw, 2.5rem)` / `36px`), and category/pillar `<h3>` headings (`18px`, weight `600`, distinguished by serif voice and hairline underline rather than an intermediate font size).
+- **Headings (`Newsreader`)**: High-craft editorial serif with variable optical sizing. Used for the hero `<h1>` (`44px` on mobile, `64px` from `768px`, `-0.025em` tracking), navbar wordmark (`22px`, weight `600`), section `<h2>` headings (`36px`), and category/pillar `<h3>` headings (`18px`, weight `600`, distinguished by serif voice and hairline underline rather than an intermediate font size).
 - **Body & UI (`DM Sans`)**: Clean, open geometric-humanist sans used in exactly two sizes below the hero: `18px` (`body-base` / `body-strong`) for all prose, dish names, descriptions, nav links, and form inputs (`<= 65ch` prose width), and `14px` (`meta-sm` / `label-sm`) for prices (`font-variant-numeric: tabular-nums`), dietary tags, hours, and validation feedback.
 - **Sentence case**: All headings, navigation links, buttons, and category titles use sentence case. No tracked-out `ALL CAPS` micro-labels or `< 13px` text above the fold.
 
 ## Layout
 
-- **Container**: Centered max-width column of `1200px` (`75rem`) with `padding-inline: clamp(24px, 5vw, 48px)` so content never touches viewport edges at `375px`, `768px`, or `1280px`.
-- **Vertical Rhythm**: Generous editorial seams of `clamp(72px, 9vw, 128px)` between major sections (`section-gap: 96px` base), declared on section vertical padding separately from container horizontal padding.
+- **Container**: Centered max-width column of `1200px` (`75rem`) with `24px` horizontal padding on mobile and `48px` from `768px`, so content never touches viewport edges at `375px`, `768px`, or `1280px`.
+- **Vertical Rhythm**: Generous editorial seams of `64px` on mobile and `96px` from `768px`, declared on section vertical padding separately from container horizontal padding.
 - **Responsive Grids**:
   - `375px` (mobile): Single-column stack; sticky header with wordmark + accessible hamburger drawer button; menu items stack dish name, price, description, and readable tags cleanly with zero horizontal overflow.
   - `768px` (tablet): 2-column menu category grid and asymmetric 2-column About / Visit layouts.
