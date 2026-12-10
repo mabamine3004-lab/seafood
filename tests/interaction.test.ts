@@ -53,8 +53,16 @@ function mockMatchMedia(matches: (query: string) => boolean) {
   };
 }
 
-function setupNav(isDesktop = false) {
-  mockMatchMedia((query) => (query === '(min-width: 48rem)' ? isDesktop : false));
+function setupNav(isDesktop = false, isReducedMotion = false) {
+  mockMatchMedia((query) => {
+    if (query === '(min-width: 48rem)') {
+      return isDesktop;
+    }
+    if (query === '(prefers-reduced-motion: reduce)') {
+      return isReducedMotion;
+    }
+    return false;
+  });
   const cleanup = initNav();
   cleanupCallbacks.push(cleanup);
   return {
@@ -124,39 +132,64 @@ afterEach(() => {
   cleanupCallbacks.splice(0).forEach((cleanup) => cleanup());
   document.body.innerHTML = '';
   document.documentElement.classList.remove('reveal-ready');
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
 describe('navigation and reveal behavior', () => {
-  it('opens and closes the mobile navigation with synchronized accessible state', () => {
+  it('opens and closes the mobile navigation with synchronous inert/aria-hidden state and animated exit', () => {
+    vi.useFakeTimers();
     const { header, toggle, navigation } = setupNav();
 
     expect(toggle.tagName).toBe('BUTTON');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(navigation.hidden).toBe(true);
+    expect(navigation.inert).toBe(true);
+    expect(navigation.getAttribute('aria-hidden')).toBe('true');
+
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(toggle.getAttribute('aria-label')).toBe('Close navigation menu');
     expect(navigation.hidden).toBe(false);
+    expect(navigation.inert).toBe(false);
+    expect(navigation.hasAttribute('aria-hidden')).toBe(false);
     expect(header.classList.contains('is-open')).toBe(true);
+
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(toggle.getAttribute('aria-label')).toBe('Open navigation menu');
+    expect(header.classList.contains('is-open')).toBe(false);
+    expect(navigation.inert).toBe(true);
+    expect(navigation.getAttribute('aria-hidden')).toBe('true');
+    expect(navigation.classList.contains('is-closing')).toBe(true);
+    expect(navigation.hidden).toBe(false);
+
+    vi.advanceTimersByTime(260);
     expect(navigation.hidden).toBe(true);
+    expect(navigation.classList.contains('is-closing')).toBe(false);
   });
 
-  it('closes on Escape and returns focus to the menu button', () => {
+  it('closes on Escape, restores focus immediately to toggle, and finishes hiding on animationend', () => {
     const { toggle, navigation } = setupNav();
     fireEvent.click(toggle);
     navigation.querySelector('a')?.focus();
     fireEvent.keyDown(document, { key: 'Escape' });
 
-    expect(navigation.hidden).toBe(true);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(navigation.inert).toBe(true);
+    expect(navigation.getAttribute('aria-hidden')).toBe('true');
+    expect(navigation.classList.contains('is-closing')).toBe(true);
     expect(document.activeElement).toBe(toggle);
+
+    const event = new Event('animationend', { bubbles: true }) as AnimationEvent;
+    Object.defineProperty(event, 'animationName', { value: 'drawer-out' });
+    navigation.dispatchEvent(event);
+    expect(navigation.hidden).toBe(true);
+    expect(navigation.classList.contains('is-closing')).toBe(false);
   });
 
   it('closes after navigation link activation without returning focus to the toggle', () => {
+    vi.useFakeTimers();
     const { toggle, navigation } = setupNav();
     const link = navigation.querySelector<HTMLAnchorElement>('a[href="#menu"]')!;
     link.addEventListener('click', (event) => event.preventDefault());
@@ -164,9 +197,40 @@ describe('navigation and reveal behavior', () => {
     link.focus();
     fireEvent.click(link);
 
-    expect(navigation.hidden).toBe(true);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(navigation.inert).toBe(true);
+    expect(navigation.getAttribute('aria-hidden')).toBe('true');
     expect(document.activeElement).not.toBe(toggle);
+
+    vi.advanceTimersByTime(260);
+    expect(navigation.hidden).toBe(true);
+  });
+
+  it('cancels a pending close timer when reopened mid-exit and hides synchronously under reduced motion', () => {
+    vi.useFakeTimers();
+    const { toggle, navigation } = setupNav();
+
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    expect(navigation.classList.contains('is-closing')).toBe(true);
+
+    // Reopen before exit finishes
+    fireEvent.click(toggle);
+    vi.advanceTimersByTime(300);
+    expect(navigation.hidden).toBe(false);
+    expect(navigation.inert).toBe(false);
+    expect(navigation.hasAttribute('aria-hidden')).toBe(false);
+    expect(navigation.classList.contains('is-open')).toBe(true);
+    expect(navigation.classList.contains('is-closing')).toBe(false);
+
+    // Reduced motion closes synchronously with zero exit class or timer
+    cleanupCallbacks.splice(0).forEach((cleanup) => cleanup());
+    const reduced = setupNav(false, true);
+    fireEvent.click(reduced.toggle);
+    fireEvent.click(reduced.toggle);
+    expect(reduced.navigation.hidden).toBe(true);
+    expect(reduced.navigation.inert).toBe(true);
+    expect(reduced.navigation.classList.contains('is-closing')).toBe(false);
   });
 
   it('does not move focus to the toggle when a desktop navigation link is clicked', () => {
@@ -538,5 +602,22 @@ describe('reservation validation', () => {
     expect(status.classList.contains('error-banner')).toBe(true);
     expect(status.classList.contains('success-banner')).toBe(false);
     expect(failingHook).toHaveBeenCalledOnce();
+  });
+
+  it('shows an explicit error banner synchronously if the booking hook throws', () => {
+    const throwingHook = vi.fn(() => {
+      throw new Error('Booking service offline');
+    });
+    initReservationForm(document, throwingHook, () => new Date(2026, 5, 15));
+    fillValidForm();
+    const form = document.querySelector<HTMLFormElement>('#reservation-form')!;
+    const status = document.querySelector<HTMLElement>('#reservation-status')!;
+    submitForm(form);
+
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect(status.textContent).toContain('could not prepare your reservation request');
+    expect(status.classList.contains('error-banner')).toBe(true);
+    expect(status.classList.contains('success-banner')).toBe(false);
+    expect(throwingHook).toHaveBeenCalledOnce();
   });
 });
