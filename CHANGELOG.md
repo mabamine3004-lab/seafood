@@ -17,3 +17,10 @@
 - Soft Coral focus rings now cover every dark surface, while Burnt Coral remains the light-surface focus color.
 - Menu category headings increased to 24px Newsreader 600 for clearer scanning.
 - Hero display type now scales fluidly from 44px to a 76px desktop maximum.
+
+### Fixed
+
+- Mobile navigation link clicks now close the drawer without pulling focus back to the menu toggle button, reserving toggle focus restoration for `Escape`.
+- Skip-link focus ring now uses Soft Coral (`#F3A18B`) against the dark header surface for WCAG AA contrast.
+- Static map placeholder now uses a semantic `<div>` container with `role="region"` instead of overriding `<figure>` with `<figcaption>`.
+- Desktop navigation links render immediately before client JavaScript executes, and reservation validation now enforces the configured `reservations.maxGuests` limit, rejects multiple `@` signs in email addresses, and clears status banners on field `change` events.

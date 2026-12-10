@@ -48,6 +48,32 @@ All three design updates requested by the board were verified across `DESIGN.md`
    - Documented the `22px` brand wordmark and `24px` menu category heading as explicit exceptions in `DESIGN.md`.
    - Aligned `hero-display` (`4.75rem` / `76px`) and `hero-display-compact` (`2.75rem` / `44px`) in `DESIGN.md`, `src/styles/tokens.css`, and `.hero h1` (`clamp(var(--text-hero-compact), 6vw, var(--text-hero))`), verified at `44px` on `375px` mobile and `76px` on `1280px` desktop.
 
+## Rework Round 1 — Code Review Findings Addressed
+
+All 3 blocking defects and 5 non-blocking improvements raised in `docs/factory/WI-1/05-review.md` have been resolved and covered with automated tests:
+
+1. **Blocking #1 — Mobile navigation link activation no longer hijacks focus (`src/client/nav.ts`, `tests/interaction.test.ts`)**:
+   - Updated `onLink` to call `closeMenu(false)` only when `isOpen` is true, reserving `closeMenu(true)` (focus return to `#menu-toggle`) exclusively for `Escape` dismissal.
+   - Updated link-activation tests to assert focus is not pulled back to `#menu-toggle` on mobile or desktop link activation.
+2. **Blocking #2 — `.skip-link` focus ring contrast on dark header surfaces (`src/styles/main.css`, `tests/design.test.ts`)**:
+   - Added `.skip-link` to the dark-surface `--focus-ring-color: var(--color-tertiary-light)` (`#F3A18B`) override rule alongside `.site-header`, `.hero`, `.catch-section`, and `.site-footer`.
+   - Updated `tests/design.test.ts` to assert `.skip-link` is included in that rule.
+3. **Blocking #3 — Removed invalid `role="region"` override on `<figure>` (`src/render/page.ts`, `tests/render.test.ts`)**:
+   - Replaced `<figure class="map-placeholder reveal" role="region" ...>` / `<figcaption class="map-caption">` with `<div class="map-placeholder reveal" role="region" ...>` / `<div class="map-caption">`.
+   - Updated `tests/render.test.ts` to verify `[role="region"]` is a `DIV` containing no `<figcaption>`.
+4. **Non-blocking #4 — Desktop navigation visible before client JS runs (`src/styles/main.css`, `tests/design.test.ts`)**:
+   - Removed `[hidden] { display: none !important; }` so native UA `[hidden]` hides closed mobile menus and hidden field errors while `@media (min-width: 48rem) { .nav-links, .nav-links.is-open { display: flex; ... } }` displays desktop navigation immediately on first paint.
+5. **Non-blocking #5 — Removed dead `.reservation-status:empty` CSS rule (`src/styles/main.css`, `tests/design.test.ts`)**:
+   - Deleted the unused `.reservation-status:empty { display: none; }` selector while keeping `#reservation-status` rendered for reliable `aria-live="polite"` announcements.
+6. **Non-blocking #6 — Client validation honors `reservations.maxGuests` (`src/client/reservation.ts`, `tests/interaction.test.ts`)**:
+   - Parameterized `validateReservation(..., maxGuests = 12)` and read the rendered `max` attribute from `#guests` inside `initReservationForm`.
+   - Added unit and DOM integration tests verifying custom `maxGuests` limits (e.g., `8`).
+7. **Non-blocking #7 — Tightened email validation pattern (`src/client/reservation.ts`, `tests/interaction.test.ts`)**:
+   - Updated the email regex to `/^[^\s@]+@[^\s@]+\.[^\s@]+$/` and added a test rejecting multiple `@` characters (`a@b@c.com`).
+8. **Non-blocking #8 — Status clearing on `change` and HTML/URL boundary hardening (`src/client/reservation.ts`, `src/render/page.ts`, `tests/interaction.test.ts`, `tests/render.test.ts`)**:
+   - Added `clearStatus()` to the form `change` listener in `src/client/reservation.ts`.
+   - Updated `renderMenuItem` to render `escapeHtml(tagLabels[tag] ?? tag)` and normalized `whatsappDigits` with `.replace(/\D/g, '')` in `src/render/page.ts`.
+
 ## How to Run, Test, and Maintain
 
 ```sh
@@ -67,23 +93,21 @@ npm run preview      # Serve dist/ locally
 
 ### Automated Checks
 
-- **`npm test`**: Passed (`3` test files, `45` tests passed: `tests/design.test.ts` [3], `tests/render.test.ts` [15], `tests/interaction.test.ts` [27]).
-- **`npm run build`**: Passed (`tsc --noEmit` + `vite build` emitted `dist/index.html`, `dist/assets/index-Dpc-O5nG.css`, `dist/assets/index-OcQMT_CF.js`).
+- **`npm test`**: Passed (`3` test files, `51` tests passed: `tests/design.test.ts` [4], `tests/render.test.ts` [16], `tests/interaction.test.ts` [31]).
+- **`npm run build`**: Passed (`tsc --noEmit` + `vite build` emitted `dist/index.html` [25.19 kB], `dist/assets/index-hXXzRILt.css` [17.82 kB], `dist/assets/index-5H3Olo0y.js` [6.79 kB]).
 - **`npm run lint:design`**: Passed with `0` errors and `1` warning (`motion` token map in `DESIGN.md` is intentionally kept alongside the prose motion section for human/CSS token parity).
 
 ### Real Browser Verification (`chrome-devtools` against `npm run preview`)
 
-- **Console & Network**: `0` console messages/errors; all initial document, stylesheet, script, font (`Newsreader`, `DM Sans`), SVG, and Unsplash image requests returned HTTP `200`, and all 4 page `<img>` elements loaded (`complete: true`, `naturalWidth > 0`).
-- **Desktop (`1280x800`)**: `scrollWidth === 1280` (zero horizontal overflow); `.hero h1` computed `76px`; `.menu-category h3` computed `24px` `Newsreader, Georgia, serif` `600`; `.dish-name` computed `18px`; `--focus-ring-color` resolved to `#f3a18b` on `.site-header`, `.hero`, `.catch-section`, `.site-footer` and `#b83e25` on `body` and `.reservation-form`; full-page screenshot inspected across every section.
-- **Tablet (`768x1024`)**: `scrollWidth === 768` (zero horizontal overflow); `#mobile-nav` visible (`hidden: false`), `#menu-toggle` hidden (`display: none`), `.menu-grid` rendered in `2` columns; viewport screenshot inspected.
-- **Mobile (`375x812` & `390x844`)**: `scrollWidth === innerWidth` at both `375px` and `390px` (zero horizontal overflow); `.hero h1` computed `44px` at `375px`; mobile menu toggle opened `#mobile-nav` (`aria-expanded="true"`) and `Escape` closed it and restored focus to `#menu-toggle`; empty reservation submission blocked success, displayed all 6 `.field-error` messages (`aria-invalid="true"`), and focused `#name`; valid submission rendered `#reservation-status.success-banner` with guest name, date, time, party size, and `"not a confirmed booking"`; full-page mobile screenshot inspected.
-- **Reduced Motion (`prefers-reduced-motion: reduce`)**: Reloading under reduced motion set `reveal-ready` absent and kept all `13` `.reveal` elements at `opacity: 1` and `transform: none`.
-- **Lighthouse (`mobile`, `navigation`) & Performance Trace**:
+- **Console**: `0` console messages/errors on initial load and after mobile navigation checks.
+- **Computed Styles & Semantics**: `.skip-link` computed `--focus-ring-color` resolved to `#f3a18b`; `.map-placeholder` rendered as `<div role="region">` with `0` `<figcaption>` descendants.
+- **Desktop (`1280x800`)**: `scrollWidth === 1280` (zero horizontal overflow); `#mobile-nav` computed `display: flex`; desktop viewport screenshot inspected.
+- **Mobile (`390x844`)**: `scrollWidth === 390` (zero horizontal overflow); clicking `#mobile-nav a[href="#menu"]` closed the drawer (`hidden: true`, `aria-expanded="false"`) without returning focus to `#menu-toggle`; pressing `Escape` when reopened closed the drawer and restored focus to `#menu-toggle`; mobile viewport screenshot inspected.
+- **Lighthouse (`mobile`, `navigation`)**:
   - **Accessibility**: `100`
   - **Best Practices**: `100`
   - **SEO**: `100`
-  - **Performance trace (`NAVIGATION_0`, cold uncached load)**: `LCP: 245 ms` (`TTFB: 7 ms`, `Render delay: 238 ms`), `CLS: 0.00`.
-  - *(Note: Lighthouse's experimental `agentic-browsing` category scored `25` due to missing optional `llms.txt`/`ard.json` files and `<figure role="region">` on the static map placeholder, which does not affect Accessibility [100], Best Practices [100], or SEO [100].)*
+  - *(Experimental `agentic-browsing` scored `50` — improved from `25` after removing `<figure role="region">`, with remaining checks for optional `llms.txt` and `/.well-known/ard.json`.)*
 
 ## Left Undone / Caveats
 
