@@ -4,6 +4,23 @@ import { describe, expect, it } from 'vitest';
 
 const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../src/styles/main.css', import.meta.url), 'utf8');
+const designMd = readFileSync(new URL('../DESIGN.md', import.meta.url), 'utf8');
+
+function extractYamlSection(sectionName: string): Record<string, string> {
+  const frontMatter = designMd.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+  const sectionMatch = frontMatter.match(
+    new RegExp(`^${sectionName}:\\n((?:  [^\\n]*\\n?)*)`, 'm'),
+  );
+  const block = sectionMatch?.[1] ?? '';
+  const result: Record<string, string> = {};
+  for (const line of block.split('\n')) {
+    const match = /^  ([a-z0-9-]+):\s*(.+)$/.exec(line);
+    if (match) {
+      result[match[1]] = match[2].replace(/^"|"$/g, '').trim();
+    }
+  }
+  return result;
+}
 
 function ruleBody(selector: string, source = styles): string {
   const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -45,5 +62,22 @@ describe('approved design refinements', () => {
     expect(ruleBody('.hero h1')).toContain(
       'font-size: clamp(var(--text-hero-compact), 6vw, var(--text-hero));',
     );
+  });
+
+  it('maps every DESIGN.md motion token and decorative color token into tokens.css', () => {
+    const rootTokens = ruleBody(':root', tokens);
+    const colors = extractYamlSection('colors');
+    const motion = extractYamlSection('motion');
+
+    expect(colors['shimmer-highlight']).toBeTruthy();
+    expect(colors['wave-crest']).toBeTruthy();
+    expect(rootTokens).toContain('--color-shimmer-highlight:');
+    expect(rootTokens).toContain('--color-wave-crest:');
+
+    const motionKeys = Object.keys(motion);
+    expect(motionKeys.length).toBeGreaterThan(30);
+    for (const key of motionKeys) {
+      expect(rootTokens, `Missing --motion-${key} in tokens.css`).toContain(`--motion-${key}:`);
+    }
   });
 });

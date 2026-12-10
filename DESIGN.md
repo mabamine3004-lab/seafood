@@ -131,6 +131,8 @@ motion:
   stagger-max-steps: 5
   shimmer-duration: 900ms
   shimmer-delay: 160ms
+  shimmer-start: -120%
+  shimmer-end: 120%
   reveal-distance: 16px
   hero-entrance-distance: 14px
   drawer-offset: 8px
@@ -160,20 +162,28 @@ motion:
   fish-compact-scale: 0.9
   fish-wide-p0-x-desktop: -6vw
   fish-wide-p0-y-desktop: -102svh
+  fish-wide-p0-rot-desktop: -14deg
   fish-wide-p25-x-desktop: -2vw
   fish-wide-p25-y-desktop: -86svh
+  fish-wide-p25-rot-desktop: 10deg
   fish-wide-p50-x-desktop: 2vw
   fish-wide-p50-y-desktop: -60svh
+  fish-wide-p50-rot-desktop: 22deg
   fish-wide-p75-x-desktop: 2.5vw
   fish-wide-p75-y-desktop: -30svh
+  fish-wide-p75-rot-desktop: 14deg
   fish-wide-p0-x-tablet: 0px
   fish-wide-p0-y-tablet: -68svh
+  fish-wide-p0-rot-tablet: -14deg
   fish-wide-p25-x-tablet: 5vw
   fish-wide-p25-y-tablet: -56svh
+  fish-wide-p25-rot-tablet: 10deg
   fish-wide-p50-x-tablet: 11vw
   fish-wide-p50-y-tablet: -40svh
+  fish-wide-p50-rot-tablet: 20deg
   fish-wide-p75-x-tablet: 5vw
   fish-wide-p75-y-tablet: -20svh
+  fish-wide-p75-rot-tablet: 12deg
   fish-compact-p0-x: 16vw
   fish-compact-p0-y: -108svh
   fish-compact-p25-x: 22vw
