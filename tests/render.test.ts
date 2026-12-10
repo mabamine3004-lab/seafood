@@ -242,6 +242,7 @@ describe('static page rendering', () => {
     expect(hero?.getAttribute('fetchpriority')).toBe('high');
     expect(hero?.hasAttribute('loading')).toBe(false);
     expect(hero?.getAttribute('srcset')).toContain('480w');
+    expect(hero?.getAttribute('style')).toContain('--image-ratio: 1600 / 1000');
     expect(hero?.getAttribute('alt')?.trim()).not.toBe('');
     expect(otherImages.length).toBeGreaterThanOrEqual(3);
     for (const image of otherImages) {

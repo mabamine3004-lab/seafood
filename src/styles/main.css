@@ -8,7 +8,6 @@ html {
   background: var(--color-surface);
   color: var(--color-on-surface);
   font-family: var(--font-body);
-  scroll-padding-block-start: var(--header-height);
 }
 
 body {
@@ -28,6 +27,7 @@ svg {
 }
 
 img {
+  aspect-ratio: var(--image-ratio);
   block-size: auto;
 }
 
@@ -66,8 +66,15 @@ figure {
 }
 
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: var(--focus-ring) solid var(--color-tertiary);
+  outline: var(--focus-ring) solid var(--focus-ring-color);
   outline-offset: var(--focus-offset);
+}
+
+.site-header,
+.hero,
+.catch-section,
+.site-footer {
+  --focus-ring-color: var(--color-tertiary-light);
 }
 
 ::selection {
@@ -229,11 +236,6 @@ section[id] {
   color: var(--color-tertiary-light);
 }
 
-.site-header :where(a, button):focus-visible,
-.site-footer :where(a, button):focus-visible,
-.catch-section :where(a, button):focus-visible {
-  outline-color: var(--color-tertiary-light);
-}
 
 .hero {
   position: relative;
@@ -295,7 +297,7 @@ section[id] {
 .hero h1 {
   max-inline-size: var(--container-max);
   font-family: var(--font-display);
-  font-size: var(--text-hero-compact);
+  font-size: clamp(var(--text-hero-compact), 6vw, var(--text-hero));
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-hero);
   line-height: var(--leading-hero);
@@ -401,6 +403,7 @@ section[id] {
 .catch-image {
   inline-size: 100%;
   border-radius: var(--radius-xs);
+  object-fit: cover;
 }
 
 .menu-grid {
@@ -417,7 +420,7 @@ section[id] {
   padding-block-end: var(--space-md);
   border-block-end: var(--border-thin) solid var(--color-outline-variant);
   font-family: var(--font-display);
-  font-size: var(--text-sub);
+  font-size: var(--text-category);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-sub);
   line-height: var(--leading-sub);
@@ -488,6 +491,7 @@ section[id] {
 .about-visuals img {
   inline-size: 100%;
   border-radius: var(--radius-xs);
+  object-fit: cover;
 }
 
 .about-dining {
@@ -839,9 +843,6 @@ section[id] {
     min-block-size: var(--control-min);
   }
 
-  .hero h1 {
-    font-size: var(--text-hero);
-  }
 
   .hero-content {
     padding-block-end: var(--space-section-gap);
@@ -849,7 +850,6 @@ section[id] {
 
   .catch-grid,
   .about-layout,
-  .reservation-layout,
   .visit-layout {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2xl);
@@ -874,6 +874,11 @@ section[id] {
 }
 
 @media (min-width: 75rem) {
+  .reservation-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2xl);
+  }
+
   .about-visuals {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: end;

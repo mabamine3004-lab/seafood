@@ -30,10 +30,11 @@
 
   --font-display: "Newsreader", Georgia, serif;
   --font-body: "DM Sans", system-ui, sans-serif;
-  --text-hero: 4rem;
+  --text-hero: 4.75rem;
   --text-hero-compact: 2.75rem;
   --text-brand: 1.375rem;
   --text-section: 2.25rem;
+  --text-category: 1.5rem;
   --text-sub: 1.125rem;
   --text-body: 1.125rem;
   --text-meta: 0.875rem;
@@ -76,6 +77,7 @@
   --input-padding: 0.75rem;
   --prose-measure: 40rem;
   --border-thin: 1px;
+  --focus-ring-color: var(--color-tertiary);
   --focus-ring: 2px;
   --focus-offset: 2px;
   --header-blur: 8px;

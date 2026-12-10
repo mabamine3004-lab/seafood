@@ -161,9 +161,9 @@ Injected directly into `<head>` during `transformIndexHtml`:
 | Atomix | https://atomixnyc.com | Understated fine-dining restraint, deep ink surfaces paired with burnt coral accent, crisp uncluttered navigation |
 | Blue Bottle Coffee | https://bluebottlecoffee.com | Strict 4px/8px structural spacing rhythm, hairline editorial dividers instead of heavy card borders, high-contrast typographic hierarchy |
 
-Visual direction, color palette, typography scale, spacing, and component states are defined normatively in `DESIGN.md` (linted with `@google/design.md`, 0 errors, 0 warnings) and follow the `gemini-frontend-design` discipline:
+Visual direction, color palette, typography scale, spacing, and component states are defined normatively in `DESIGN.md` (linted with `@google/design.md`, 0 errors; the linter reports one warning because its exporter does not recognize the format's top-level `motion` token map) and follow the `gemini-frontend-design` discipline:
 - **2 font families** (`Newsreader` for display/headings, `DM Sans` for body/UI with `font-variant-numeric: tabular-nums` for prices).
-- **3 body font-size steps** below the hero (`36px` `<h2>`, `18px` body & `<h3>` differentiated by `Newsreader 600` + bottom hairline, `14px` prices/tags/helper text; zero `< 13px` text).
+- **3 core body font-size steps** below the hero (`36px` `<h2>`, `18px` body, dish names and About / Visit `<h3>`, `14px` prices/tags/helper text; zero `< 13px` text). Board-approved exceptions are the `22px` brand wordmark and `24px` Newsreader 600 menu category `<h3>` headings. The hero uses `clamp(2.75rem, 6vw, 4.75rem)` to scale from `44px` to `76px`.
 - **No decorative clutter**: No `.eyebrow` kickers above headings, no `01`/`02` prefixes, no rounded pill stickers over photos, no nested card cages. Dietary and catch tags (`Gluten-free`, `Spicy`, `Catch of the day`) render as clear readable inline text markers rather than color-only indicators.
 
 ### Screens, Sections, and States
@@ -174,7 +174,7 @@ Visual direction, color palette, typography scale, spacing, and component states
 | Mobile Menu Drawer (`< 768px`) | Toggle button updates `aria-expanded` & `aria-label`; opens full-width panel below header; closes on link activation or `Escape` (returning focus to toggle button). | `colors.primary`, `colors.primary-container`, `colors.on-primary`, `spacing.lg` |
 | Hero (`#home`) | Full-bleed ocean/dining image (`fetchpriority="high"`), lower-third dark scrim, `<h1>` restaurant name, 1-line promise, `"Book a table"` primary CTA, `"See the menu"` secondary CTA. | `typography.hero-display`, `components.button-primary`, `components.button-secondary-hero` |
 | Catch of the Day (`#catch`) | Highlighted `#0D2235` band showing `catchOfTheDay` name, description, `tabular-nums` price, readable `"Catch of the day"` text marker, and fresh catch image (`loading="lazy"`). | `components.catch-highlight`, `components.catch-tag`, `colors.tertiary-light` |
-| Menu (`#menu`) | `<h2>Menu</h2>` + 7 categories (`<h3>` with `1px` `outline-variant` divider). Dishes list name, price, description, and readable tags. | `colors.surface`, `colors.on-surface`, `colors.outline-variant`, `typography.heading-section`, `typography.heading-sub`, `typography.body-strong`, `typography.meta-sm` |
+| Menu (`#menu`) | `<h2>Menu</h2>` + 7 categories (`<h3>` with `1px` `outline-variant` divider). Dishes list name, price, description, and readable tags. | `colors.surface`, `colors.on-surface`, `colors.outline-variant`, `typography.heading-section`, `typography.heading-category`, `typography.body-strong`, `typography.meta-sm` |
 | About (`#about`) | Warm sand alternating band with Story, Chef, and Local Fishermen / Sustainability plus dining room photography (`loading="lazy"`). | `components.section-warm`, `colors.surface-warm`, `colors.secondary`, `typography.body-base` |
 | Reservations (`#reservations`) | Empty state (all fields blank, Notes marked optional); Error state (inline red errors + `aria-invalid` + focus on first error); Valid/Success state (`aria-live="polite"` banner showing guest name, date, time, party size). | `components.form-input`, `components.button-primary`, `components.error-banner`, `components.success-banner`, `colors.error`, `colors.success-container` |
 | Visit Us (`#visit`) & Footer | Street address, hours, `tel:` & `https://wa.me/` links, static labelled map placeholder; dark footer matching address/hours + valid social links. | `components.map-placeholder`, `colors.surface-mist`, `colors.primary`, `colors.on-primary` |
@@ -188,7 +188,7 @@ Visual direction, color palette, typography scale, spacing, and component states
 ### Accessibility Notes
 
 - **Landmarks & Outline**: `<header>`, `<nav aria-label="Primary">`, `<main>`, and `<footer>`; exactly one `<h1>` in the hero, `<h2>` for each major section, `<h3>` for menu categories and About pillars.
-- **Keyboard & Focus**: All interactive links, drawer toggle, inputs, and buttons are native `<a>`/`<button>`/`<input>`/`<select>`/`<textarea>` elements with a `2px solid` `:focus-visible` outline (`2px` offset) meeting `>= 3:1` contrast on both light and dark surfaces.
+- **Keyboard & Focus**: All interactive links, drawer toggle, inputs, and buttons are native `<a>`/`<button>`/`<input>`/`<select>`/`<textarea>` elements with a `2px solid` `:focus-visible` outline (`2px` offset). Burnt Coral (`#B83E25`) is used on light surfaces; Soft Coral (`#F3A18B`, `7.9:1` on Deep Sea Ink) is inherited throughout the sticky header, mobile drawer, hero, Catch of the Day, and footer.
 - **Motion**: `@media (prefers-reduced-motion: reduce)` immediately disables scroll reveal offsets/transitions and smooth scrolling so all content remains visible and operable.
 
 ---

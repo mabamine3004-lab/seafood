@@ -42,7 +42,7 @@ function renderImage(
     ? 'fetchpriority="high" decoding="async"'
     : 'loading="lazy" decoding="async"';
 
-  return `<img class="${className}" src="${escapeHtml(imageUrlAtWidth(image.imageUrl, image.width))}" srcset="${escapeHtml(srcset)}" sizes="${sizes}" width="${image.width}" height="${image.height}" alt="${escapeHtml(image.imageAlt)}" ${loadingAttributes} />`;
+  return `<img class="${className}" src="${escapeHtml(imageUrlAtWidth(image.imageUrl, image.width))}" srcset="${escapeHtml(srcset)}" sizes="${sizes}" width="${image.width}" height="${image.height}" style="--image-ratio: ${image.width} / ${image.height}" alt="${escapeHtml(image.imageAlt)}" ${loadingAttributes} />`;
 }
 
 function renderNavigationLinks(): string {

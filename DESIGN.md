@@ -34,13 +34,13 @@ colors:
 typography:
   hero-display:
     fontFamily: Newsreader
-    fontSize: 64px
+    fontSize: 4.75rem
     fontWeight: 500
     lineHeight: 1.02
     letterSpacing: -0.025em
   hero-display-compact:
     fontFamily: Newsreader
-    fontSize: 44px
+    fontSize: 2.75rem
     fontWeight: 500
     lineHeight: 1.02
     letterSpacing: -0.025em
@@ -56,6 +56,12 @@ typography:
     fontWeight: 500
     lineHeight: 1.15
     letterSpacing: -0.02em
+  heading-category:
+    fontFamily: Newsreader
+    fontSize: 24px
+    fontWeight: 600
+    lineHeight: 1.3
+    letterSpacing: -0.01em
   heading-sub:
     fontFamily: Newsreader
     fontSize: 18px
@@ -201,8 +207,8 @@ Every color role is calibrated for WCAG AA contrast (`>= 4.5:1` for normal text,
 - **Warm Sand (`#EFE9DF` / `surface-warm`)**: Alternating editorial background for the About and Reservations bands, creating clear rhythm without heavy borders.
 - **Sea Mist (`#E3EBEF` / `surface-mist`)**: Subtle architectural fill for the map placeholder and muted secondary containers.
 - **Coastal Slate (`#465A69` / `secondary`)**: Secondary prose, opening hours, and dish descriptions (`6.7:1` on Foam White, `5.9:1` on Warm Sand).
-- **Burnt Coral (`#B83E25` / `tertiary`)**: Single warm accent used exclusively for the primary `"Book a table"` / `"Request reservation"` CTA buttons, active focus/hover highlights, and light-ground dietary emphasis (`5.6:1` with white text; `5.3:1` on Foam White; `4.67:1` on Warm Sand).
-- **Soft Coral (`#F3A18B` / `tertiary-light`)**: Light coral tint reserved strictly for `"catch of the day"` text markers and inline accents on Deep Sea Ink (`#0D2235`) surfaces (`7.6:1` contrast).
+- **Burnt Coral (`#B83E25` / `tertiary`)**: Single warm accent used for the primary `"Book a table"` / `"Request reservation"` CTA buttons, light-ground dietary emphasis, and focus rings on light surfaces (`5.6:1` with white text; `5.3:1` on Foam White; `4.67:1` on Warm Sand). It is not used for focus rings on dark ink, where its contrast is only `2.9:1`.
+- **Soft Coral (`#F3A18B` / `tertiary-light`)**: Light coral tint used for `"catch of the day"` text markers, inline accents, and every focus ring on Deep Sea Ink (`#0D2235`) surfaces, including the sticky header, mobile drawer, hero, Catch of the Day, and footer (`7.9:1` contrast).
 - **Harbor Slate (`#637786` / `outline`)** & **Hairline Mist (`#C9D4DC` / `outline-variant`)**: Form field boundaries (`>= 4.4:1`) and `1px` menu row dividers.
 - **Semantic Status**: **Signal Crimson (`#B3261E`)** / `#FDECEC` for validation errors and **Kelp Green (`#146C43`)** / `#ECF6F0` (`#0B462B` text) for the reservation request confirmation state.
 
@@ -210,7 +216,7 @@ Every color role is calibrated for WCAG AA contrast (`>= 4.5:1` for normal text,
 
 Typography enforces a strict **2-family** pairing and **3-size body discipline** below the hero:
 
-- **Headings (`Newsreader`)**: High-craft editorial serif with variable optical sizing. Used for the hero `<h1>` (`44px` on mobile, `64px` from `768px`, `-0.025em` tracking), navbar wordmark (`22px`, weight `600`), section `<h2>` headings (`36px`), and category/pillar `<h3>` headings (`18px`, weight `600`, distinguished by serif voice and hairline underline rather than an intermediate font size).
+- **Headings (`Newsreader`)**: High-craft editorial serif with variable optical sizing. Used for the hero `<h1>` (`clamp(2.75rem, 6vw, 4.75rem)`, spanning `44px` to a desktop maximum of `76px`, `-0.025em` tracking), navbar wordmark (`22px`, weight `600`), section `<h2>` headings (`36px`), menu category `<h3>` headings (`24px`, weight `600` with a hairline underline), and About / Visit pillar `<h3>` headings (`18px`, weight `600`). The `22px` wordmark and `24px` menu category headings are explicit exceptions to the prohibition on intermediate `20px–24px` body heading sizes; dish names remain `18px` DM Sans so categories retain a clear hierarchy.
 - **Body & UI (`DM Sans`)**: Clean, open geometric-humanist sans used in exactly two sizes below the hero: `18px` (`body-base` / `body-strong`) for all prose, dish names, descriptions, nav links, and form inputs (`<= 65ch` prose width), and `14px` (`meta-sm` / `label-sm`) for prices (`font-variant-numeric: tabular-nums`), dietary tags, hours, and validation feedback.
 - **Sentence case**: All headings, navigation links, buttons, and category titles use sentence case. No tracked-out `ALL CAPS` micro-labels or `< 13px` text above the fold.
 
@@ -250,15 +256,15 @@ Restrained **architectural crispness**:
 - **Sticky Header & Mobile Drawer**: Single-line top bar floating transparently over the hero at `y = 0` with dark gradient protection, transitioning to solid Deep Sea Ink (`#0D2235`) upon scroll. On viewports `< 768px`, collapses links into a drawer toggle button with dynamic `aria-expanded`, `aria-label`, `Escape` dismissal, and focus restoration.
 - **Full-Bleed Hero**: `min-height: 100svh` edge-to-edge coastal photography (`fetchpriority="high"`, no lazy loading), localized lower-third gradient scrim, `<h1>` restaurant name, one-line promise, primary `"Book a table"` CTA (`button-primary`), and secondary `"See the menu"` link (`button-secondary-hero`).
 - **Catch of the Day Block**: High-contrast `#0D2235` showcase block pairing a featured photograph with the daily catch name, description, `tabular-nums` price, and readable `"Catch of the day"` text marker in Soft Coral (`#F3A18B`).
-- **Menu Grid**: Seven category groups (`Raw bar & oysters`, `Starters`, `Grilled fish`, `Shellfish platters`, `Sides`, `Desserts`, `Drinks`), each separated by `1px` `#C9D4DC` rules. Each item renders name, right-aligned tabular price, description, and inline text dietary markers (`Gluten-free`, `Spicy`, `Catch of the day`) without color-only encoding or pill clutter.
+- **Menu Grid**: Seven category groups (`Raw bar & oysters`, `Starters`, `Grilled fish`, `Shellfish platters`, `Sides`, `Desserts`, `Drinks`) with `24px` Newsreader `600` category headings, each separated by `1px` `#C9D4DC` rules. Each item renders an `18px` DM Sans dish name, right-aligned tabular price, description, and inline text dietary markers (`Gluten-free`, `Spicy`, `Catch of the day`) without color-only encoding or pill clutter.
 - **Reservation Form & States**: Native `<form novalidate>` with visible `<label>` elements for Name, Phone, Email, Date, Time (`<select>`), Guests (`number`), and Notes (`optional`). Inline accessible error text (`aria-describedby`, `aria-invalid="true"`) beneath invalid controls, focus shift to the first invalid control on submit, and a polite `aria-live="polite"` success summary card (`success-banner`) displaying guest name, date, time, and party size without claiming live confirmation.
 - **Visit Us & Footer**: Structured address, opening hours, clickable `tel:` phone link, `https://wa.me/` WhatsApp link, clearly labelled static coastal map placeholder (`#E3EBEF` SVG/grid figure with accessible description), and matching footer with configured social links.
 
 ## Do's and Don'ts
 
 - **Do** take every color, font size, spacing value, and radius from `DESIGN.md` via CSS custom properties in `src/styles/tokens.css`.
-- **Do** ensure every interactive control has a visible `:focus-visible` ring (`2px solid` with `2px` offset, `>= 3:1` contrast).
+- **Do** ensure every interactive control has a visible `:focus-visible` ring (`2px solid` with `2px` offset, `>= 3:1` contrast). Use Burnt Coral (`#B83E25`) on light surfaces and Soft Coral (`#F3A18B`, `7.9:1` on Deep Sea Ink) throughout the sticky header, mobile drawer, hero, Catch of the Day, and footer.
 - **Do** render dietary and catch tags as plain readable text (`Gluten-free`, `Spicy`, `Catch of the day`) rather than relying on color dots or icons alone.
-- **Don't** place `< 13px` text anywhere, invent intermediate `20px–24px` heading sizes, or add `.eyebrow` kickers above section headings.
+- **Don't** place `< 13px` text anywhere, invent intermediate `20px–24px` heading sizes beyond the explicit `22px` brand wordmark and `24px` menu category exceptions, or add `.eyebrow` kickers above section headings.
 - **Don't** place rounded decorative badges over food/coastal photography or nest bordered cards inside bordered cards.
 - **Don't** hardcode restaurant names, phone numbers, or menu items in HTML or TypeScript components; read them solely from `src/data/site.json` and `src/data/menu.json`.
