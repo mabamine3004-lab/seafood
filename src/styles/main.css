@@ -86,6 +86,10 @@ figure {
   padding-block: var(--space-3xl);
 }
 
+section[id] {
+  scroll-margin-block-start: var(--header-height);
+}
+
 .section-heading {
   max-inline-size: var(--prose-measure);
   font-family: var(--font-display);

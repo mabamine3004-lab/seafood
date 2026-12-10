@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import menuJson from '../src/data/menu.json';
 import siteJson from '../src/data/site.json';
 import type { MenuData, MenuTag, SiteConfig } from '../src/types/restaurant';
+import { renderPageHtml } from '../src/render/page';
+import { renderHeadSeo } from '../src/render/seo';
 
 const site: SiteConfig = siteJson;
 const menu = menuJson as MenuData;
@@ -15,6 +17,18 @@ const requiredCategories = [
   'Drinks',
 ];
 const allowedTags = new Set<MenuTag>(['gluten-free', 'spicy', 'catch of the day']);
+
+function renderDocument(customSite: SiteConfig = site, customMenu: MenuData = menu): Document {
+  const doc = document.implementation.createHTMLDocument('');
+  doc.body.innerHTML = renderPageHtml(customSite, customMenu);
+  return doc;
+}
+
+function renderHeadDocument(customSite: SiteConfig = site, customMenu: MenuData = menu): Document {
+  const doc = document.implementation.createHTMLDocument('');
+  doc.head.innerHTML = renderHeadSeo(customSite, customMenu);
+  return doc;
+}
 
 describe('restaurant configuration', () => {
   it('provides a concise identity and complete contact details', () => {
@@ -72,5 +86,170 @@ describe('menu configuration', () => {
     expect(menu.catchOfTheDay.name.trim()).not.toBe('');
     expect(menu.catchOfTheDay.description.trim()).not.toBe('');
     expect(menu.catchOfTheDay.price.trim()).not.toBe('');
+  });
+});
+
+describe('static page rendering', () => {
+  it('propagates the configured identity to the page, metadata and structured data', () => {
+    const customSite = structuredClone(site);
+    customSite.restaurantName = 'Harbour & Hearth';
+    const page = renderDocument(customSite);
+    const head = renderHeadDocument(customSite);
+    const schema = JSON.parse(
+      head.querySelector('script[type="application/ld+json"]')?.textContent ?? '{}',
+    );
+
+    expect(page.querySelector('.brand')?.textContent).toBe(customSite.restaurantName);
+    expect(page.querySelector('.footer-brand')?.textContent).toBe(customSite.restaurantName);
+    expect(head.querySelector('title')?.textContent).toContain(customSite.restaurantName);
+    expect(head.querySelector('meta[property="og:title"]')?.getAttribute('content')).toContain(
+      customSite.restaurantName,
+    );
+    expect(schema.name).toBe(customSite.restaurantName);
+  });
+
+  it('escapes configured content without changing structured data values', () => {
+    const customSite = structuredClone(site);
+    customSite.restaurantName = '<script>alert("no")</script>';
+    const page = renderDocument(customSite);
+    const head = renderHeadDocument(customSite);
+    const schemaText = head.querySelector('script[type="application/ld+json"]')?.textContent ?? '{}';
+
+    expect(page.querySelector('.brand script')).toBeNull();
+    expect(page.querySelector('.brand')?.textContent).toBe(customSite.restaurantName);
+    expect(JSON.parse(schemaText).name).toBe(customSite.restaurantName);
+  });
+
+  it('renders complete SEO metadata and matching Restaurant structured data', () => {
+    const head = renderHeadDocument();
+    const schema = JSON.parse(
+      head.querySelector('script[type="application/ld+json"]')?.textContent ?? '{}',
+    );
+
+    expect(head.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
+      site.seo.description,
+    );
+    expect(head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
+      `${site.siteUrl}/`,
+    );
+    for (const property of ['og:title', 'og:description', 'og:type', 'og:url', 'og:image']) {
+      expect(head.querySelector(`meta[property="${property}"]`)?.getAttribute('content')).not.toBe('');
+    }
+    expect(schema['@type']).toBe('Restaurant');
+    expect(schema.url).toBe(`${site.siteUrl}/`);
+    expect(schema.telephone).toBe('+441326555014');
+    expect(schema.address.streetAddress).toBe(site.visit.address.street);
+    expect(schema.openingHours).toHaveLength(site.visit.hours.length);
+    expect(schema.openingHoursSpecification).toHaveLength(site.visit.hours.length);
+    expect(schema.servesCuisine).toBe(site.cuisine);
+    expect(schema.image).toContain(site.hero.imageUrl);
+    expect(schema.hasMenu.hasMenuSection).toHaveLength(8);
+  });
+
+  it('renders the daily catch from one independently editable entry', () => {
+    const customMenu = structuredClone(menu);
+    customMenu.catchOfTheDay.name = 'Fire-roasted brill';
+    customMenu.catchOfTheDay.description = 'Sea herbs, brown shrimp and lemon.';
+    customMenu.catchOfTheDay.price = '£34';
+    const page = renderDocument(site, customMenu);
+    const catchSection = page.querySelector('#catch');
+
+    expect(catchSection?.textContent).toContain('Fire-roasted brill');
+    expect(catchSection?.textContent).toContain('Sea herbs, brown shrimp and lemon.');
+    expect(catchSection?.textContent).toContain('£34');
+    expect(catchSection?.querySelector('.catch-tag')?.textContent).toBe('Catch of the day');
+  });
+
+  it('renders every category with complete dishes and readable tags', () => {
+    const page = renderDocument();
+    const headings = [...page.querySelectorAll('.menu-category h3')].map(
+      (heading) => heading.textContent,
+    );
+
+    expect(headings).toEqual(requiredCategories);
+    expect(page.querySelectorAll('.dish-list > li')).toHaveLength(
+      menu.categories.reduce((total, category) => total + category.items.length, 0),
+    );
+    expect(page.querySelector('.dish-tags')?.textContent).toContain('Gluten-free');
+    expect(page.body.textContent).toContain('Spicy');
+    for (const item of page.querySelectorAll('.dish-list > li')) {
+      expect(item.querySelector('.dish-name')?.textContent?.trim()).not.toBe('');
+      expect(item.querySelector('.dish-description')?.textContent?.trim()).not.toBe('');
+      expect(item.querySelector('.dish-price')?.textContent?.trim()).not.toBe('');
+    }
+  });
+
+  it('renders separate story, chef and sustainability content', () => {
+    const page = renderDocument();
+    const about = page.querySelector('#about');
+
+    expect(about?.textContent).toContain(site.about.storyTitle);
+    expect(about?.textContent).toContain(site.about.storyBody);
+    expect(about?.textContent).toContain(site.about.chefTitle);
+    expect(about?.textContent).toContain(site.about.chefBody);
+    expect(about?.textContent).toContain(site.about.sourcingTitle);
+    expect(about?.textContent).toContain(site.about.sourcingBody);
+  });
+
+  it('keeps visit information, contact links and footer content consistent', () => {
+    const page = renderDocument();
+    const visit = page.querySelector('#visit');
+    const footer = page.querySelector('footer');
+
+    expect(visit?.textContent).toContain(site.visit.address.street);
+    expect(visit?.textContent).toContain(site.visit.address.postalCode);
+    expect(visit?.querySelector(`a[href="${site.visit.phoneHref}"]`)).not.toBeNull();
+    expect(
+      visit?.querySelector(`a[href="https://wa.me/${site.visit.whatsappDigits}"]`)?.textContent,
+    ).toBe('WhatsApp us');
+    expect(visit?.querySelector('[role="region"]')?.getAttribute('aria-label')).toBe(
+      site.visit.mapLabel,
+    );
+    for (const hour of site.visit.hours) {
+      expect(visit?.textContent).toContain(hour.days);
+      expect(visit?.textContent).toContain(hour.open);
+      expect(footer?.textContent).toContain(hour.days);
+      expect(footer?.textContent).toContain(hour.open);
+    }
+    expect(footer?.textContent).toContain(site.visit.address.street);
+    for (const social of site.social) {
+      expect(footer?.querySelector(`a[href="${social.href}"]`)?.textContent).toBe(social.label);
+    }
+  });
+
+  it('exposes semantic landmarks, one h1 and labelled reservation controls', () => {
+    const page = renderDocument();
+
+    for (const selector of ['header', 'nav[aria-label="Primary"]', 'main', 'footer']) {
+      expect(page.querySelector(selector)).not.toBeNull();
+    }
+    expect(page.querySelectorAll('h1')).toHaveLength(1);
+    for (const field of ['name', 'phone', 'email', 'date', 'time', 'guests', 'notes']) {
+      expect(page.querySelector(`label[for="${field}"]`)?.textContent?.trim()).not.toBe('');
+      expect(page.querySelector(`#${field}`)).not.toBeNull();
+    }
+    expect(page.querySelector('#notes')?.hasAttribute('required')).toBe(false);
+    expect(page.querySelector('label[for="notes"]')?.textContent).toContain('optional');
+    expect(page.querySelector('#reservation-status')?.getAttribute('aria-live')).toBe('polite');
+    expect(page.querySelector('#reservation-form')?.hasAttribute('novalidate')).toBe(true);
+  });
+
+  it('prioritizes the hero image and lazy-loads all informative below-fold images', () => {
+    const page = renderDocument();
+    const hero = page.querySelector('.hero-image');
+    const otherImages = [...page.querySelectorAll('img:not(.hero-image)')];
+
+    expect(hero?.getAttribute('fetchpriority')).toBe('high');
+    expect(hero?.hasAttribute('loading')).toBe(false);
+    expect(hero?.getAttribute('srcset')).toContain('480w');
+    expect(hero?.getAttribute('alt')?.trim()).not.toBe('');
+    expect(otherImages.length).toBeGreaterThanOrEqual(3);
+    for (const image of otherImages) {
+      expect(image.getAttribute('loading')).toBe('lazy');
+      expect(image.getAttribute('alt')?.trim()).not.toBe('');
+      expect(Number(image.getAttribute('width'))).toBeGreaterThan(0);
+      expect(Number(image.getAttribute('height'))).toBeGreaterThan(0);
+      expect(image.getAttribute('srcset')).toContain('800w');
+    }
   });
 });
