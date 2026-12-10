@@ -614,6 +614,17 @@ section[id] {
   color: var(--color-on-success-container);
 }
 
+.error-banner {
+  margin-block-start: var(--space-lg);
+  padding: var(--input-padding);
+  border-inline-start: var(--space-xs) solid var(--color-error);
+  border-radius: var(--radius-sm);
+  background: var(--color-error-container);
+  color: var(--color-on-error-container);
+  font-size: var(--text-meta);
+  line-height: var(--leading-meta);
+}
+
 .success-banner p + p {
   margin-block-start: var(--space-sm);
 }
