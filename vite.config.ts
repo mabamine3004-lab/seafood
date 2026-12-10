@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { defineConfig, type Plugin } from 'vitest/config';
+import { defineConfig, type Plugin } from 'vite';
 import { renderPageHtml } from './src/render/page';
 import { renderHeadSeo } from './src/render/seo';
 import type { MenuData, SiteConfig } from './src/types/restaurant';
@@ -27,7 +27,4 @@ function injectRestaurantSite(): Plugin {
 
 export default defineConfig({
   plugins: [injectRestaurantSite()],
-  test: {
-    environment: 'jsdom',
-  },
 });

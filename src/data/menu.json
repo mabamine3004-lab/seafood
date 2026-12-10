@@ -1,0 +1,165 @@
+{
+  "catchOfTheDay": {
+    "name": "Charred Cornish hake",
+    "description": "Brown butter, sea vegetables and roasted lemon, with the day’s first new potatoes.",
+    "price": "£32",
+    "imageUrl": "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&q=80",
+    "imageAlt": "Grilled fish with herbs and lemon served on a ceramic plate",
+    "width": 1200,
+    "height": 900
+  },
+  "categories": [
+    {
+      "id": "raw-bar",
+      "title": "Raw bar & oysters",
+      "items": [
+        {
+          "name": "Six rock oysters",
+          "description": "Cold-water oysters, shallot vinegar and lemon.",
+          "price": "£18",
+          "tags": ["gluten-free"]
+        },
+        {
+          "name": "Sea bass crudo",
+          "description": "Green apple, coastal herbs and cold-pressed rapeseed oil.",
+          "price": "£16",
+          "tags": ["gluten-free"]
+        },
+        {
+          "name": "Cured salmon",
+          "description": "Beetroot, crème fraîche and rye crisp.",
+          "price": "£15"
+        }
+      ]
+    },
+    {
+      "id": "starters",
+      "title": "Starters",
+      "items": [
+        {
+          "name": "Smoked haddock croquettes",
+          "description": "Leek, parsley and a warm mustard dressing.",
+          "price": "£12"
+        },
+        {
+          "name": "Charred hispi cabbage",
+          "description": "Mussel velouté, sea herbs and toasted seeds.",
+          "price": "£11"
+        },
+        {
+          "name": "Spiced crab on toast",
+          "description": "Brown crab, chilli, lime and grilled sourdough.",
+          "price": "£14",
+          "tags": ["spicy"]
+        }
+      ]
+    },
+    {
+      "id": "grilled-fish",
+      "title": "Grilled fish",
+      "items": [
+        {
+          "name": "Whole grilled turbot",
+          "description": "For two to share, with monk’s beard and lemon butter.",
+          "price": "£58",
+          "tags": ["gluten-free"]
+        },
+        {
+          "name": "Butterflied sardines",
+          "description": "Garlic, parsley, preserved lemon and grilled bread.",
+          "price": "£19"
+        },
+        {
+          "name": "Miso-glazed trout",
+          "description": "Sesame cucumber, pickled ginger and sea greens.",
+          "price": "£26",
+          "tags": ["spicy"]
+        }
+      ]
+    },
+    {
+      "id": "shellfish-platters",
+      "title": "Shellfish platters",
+      "items": [
+        {
+          "name": "Harbour platter",
+          "description": "Oysters, crab, prawns, mussels, bread and seaweed butter.",
+          "price": "£48"
+        },
+        {
+          "name": "Whole lobster",
+          "description": "Split and grilled, with garlic butter and skin-on fries.",
+          "price": "£46",
+          "tags": ["gluten-free"]
+        }
+      ]
+    },
+    {
+      "id": "sides",
+      "title": "Sides",
+      "items": [
+        {
+          "name": "Skin-on fries",
+          "description": "Rosemary salt and roasted garlic mayonnaise.",
+          "price": "£6"
+        },
+        {
+          "name": "Buttered new potatoes",
+          "description": "Garden mint and cracked black pepper.",
+          "price": "£6",
+          "tags": ["gluten-free"]
+        },
+        {
+          "name": "Coastal leaf salad",
+          "description": "Sea aster, cucumber and elderflower dressing.",
+          "price": "£7",
+          "tags": ["gluten-free"]
+        }
+      ]
+    },
+    {
+      "id": "desserts",
+      "title": "Desserts",
+      "items": [
+        {
+          "name": "Burnt honey custard",
+          "description": "Poached rhubarb and oat crumble.",
+          "price": "£9"
+        },
+        {
+          "name": "Dark chocolate delice",
+          "description": "Sea salt, olive oil and crème fraîche.",
+          "price": "£10",
+          "tags": ["gluten-free"]
+        },
+        {
+          "name": "Lemon verbena sorbet",
+          "description": "Macerated strawberries and shortbread.",
+          "price": "£8"
+        }
+      ]
+    },
+    {
+      "id": "drinks",
+      "title": "Drinks",
+      "items": [
+        {
+          "name": "Coastal sparkling wine",
+          "description": "Dry English sparkling, green apple and citrus, 125ml.",
+          "price": "£12"
+        },
+        {
+          "name": "Seabrook pale ale",
+          "description": "Local pale ale with a bright, bitter finish, 330ml.",
+          "price": "£6"
+        },
+        {
+          "name": "Sea buckthorn spritz",
+          "description": "Alcohol-free, with verjus, rosemary and soda.",
+          "price": "£7",
+          "tags": ["gluten-free"]
+        }
+      ]
+    }
+  ]
+}
