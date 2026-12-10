@@ -16,21 +16,41 @@ const site: SiteConfig = siteJson;
 const menu = menuJson as MenuData;
 const cleanupCallbacks: (() => void)[] = [];
 
-function mockMatchMedia(matches: (query: string) => boolean): void {
+function mockMatchMedia(matches: (query: string) => boolean) {
+  const listeners = new Map<string, Set<(event: MediaQueryListEvent) => void>>();
+
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     writable: true,
     value: vi.fn((query: string) => ({
-      matches: matches(query),
+      get matches() {
+        return matches(query);
+      },
       media: query,
       onchange: null,
       addListener: vi.fn(),
       removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
+      addEventListener: vi.fn((_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        if (!listeners.has(query)) {
+          listeners.set(query, new Set());
+        }
+        listeners.get(query)?.add(listener);
+      }),
+      removeEventListener: vi.fn((_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        listeners.get(query)?.delete(listener);
+      }),
       dispatchEvent: vi.fn(() => true),
     })),
   });
+
+  return {
+    notify(query: string) {
+      const event = { matches: matches(query), media: query } as MediaQueryListEvent;
+      for (const listener of listeners.get(query) ?? []) {
+        listener(event);
+      }
+    },
+  };
 }
 
 function setupNav(isDesktop = false) {
@@ -186,9 +206,132 @@ describe('navigation and reveal behavior', () => {
   it('reveals all content when IntersectionObserver is unavailable', () => {
     Reflect.deleteProperty(window, 'IntersectionObserver');
     const reveals = [...document.querySelectorAll('.reveal')];
-    initReveal();
+    cleanupCallbacks.push(initReveal());
 
     expect(reveals.every((element) => element.classList.contains('is-revealed'))).toBe(true);
+  });
+
+  it('assigns DOM-order stagger indices within groups, reveals once, and never re-hides on dynamic reduced-motion toggles', () => {
+    let reduced = false;
+    const media = mockMatchMedia((query) =>
+      query === '(prefers-reduced-motion: reduce)' ? reduced : false,
+    );
+
+    let observerCallback: IntersectionObserverCallback = () => {};
+    const unobserved: Element[] = [];
+    const observed: Element[] = [];
+    const originalObserver = window.IntersectionObserver;
+
+    class MockRevealObserver implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = '';
+      readonly thresholds = [];
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = cb;
+      }
+      observe(target: Element) {
+        observed.push(target);
+      }
+      unobserve(target: Element) {
+        unobserved.push(target);
+      }
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+    }
+    Object.defineProperty(window, 'IntersectionObserver', {
+      configurable: true,
+      writable: true,
+      value: MockRevealObserver,
+    });
+
+    try {
+      cleanupCallbacks.push(initReveal());
+
+      expect(document.documentElement.classList.contains('reveal-ready')).toBe(true);
+      expect(observed.length).toBe(document.querySelectorAll('.reveal').length);
+
+      expect(
+        document.querySelector<HTMLElement>('.catch-copy.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('0');
+      expect(
+        document.querySelector<HTMLElement>('.catch-image-frame.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('1');
+      expect(
+        document.querySelector<HTMLElement>('#menu-title.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('0');
+      expect(
+        document.querySelector<HTMLElement>('#menu .section-intro.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('1');
+
+      const firstCategory = document.querySelector('.menu-category')!;
+      expect(
+        firstCategory.querySelector<HTMLElement>('h3.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('0');
+      const dishIndices = [...firstCategory.querySelectorAll<HTMLElement>('.dish-list > li.reveal')].map(
+        (el) => el.style.getPropertyValue('--reveal-index'),
+      );
+      expect(dishIndices[0]).toBe('1');
+      for (const index of dishIndices) {
+        expect(Number(index)).toBeLessThanOrEqual(5);
+      }
+
+      expect(
+        document.querySelector<HTMLElement>('#about-title.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('0');
+      expect(
+        document.querySelector<HTMLElement>('.about-frame-coast.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('1');
+      expect(
+        document.querySelector<HTMLElement>('.about-frame-dining.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('2');
+      const pillarIndices = [...document.querySelectorAll<HTMLElement>('.about-pillar.reveal')].map(
+        (el) => el.style.getPropertyValue('--reveal-index'),
+      );
+      expect(pillarIndices).toEqual(['1', '2', '3']);
+
+      expect(
+        document.querySelector<HTMLElement>('.reservation-intro.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('0');
+      expect(
+        document.querySelector<HTMLElement>('#reservation-form.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('1');
+      expect(
+        document.querySelector<HTMLElement>('#visit-title.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('0');
+      expect(
+        document.querySelector<HTMLElement>('.visit-details.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('1');
+      expect(
+        document.querySelector<HTMLElement>('.map-placeholder.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('2');
+
+      const catchCopy = document.querySelector<HTMLElement>('.catch-copy.reveal')!;
+      observerCallback(
+        [{ target: catchCopy, isIntersecting: true } as unknown as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      );
+      expect(catchCopy.classList.contains('is-revealed')).toBe(true);
+      expect(unobserved).toContain(catchCopy);
+
+      // Toggling reduced motion on reveals everything; toggling off never re-hides
+      reduced = true;
+      media.notify('(prefers-reduced-motion: reduce)');
+      const reveals = [...document.querySelectorAll('.reveal')];
+      expect(reveals.every((element) => element.classList.contains('is-revealed'))).toBe(true);
+      expect(document.documentElement.classList.contains('reveal-ready')).toBe(false);
+
+      reduced = false;
+      media.notify('(prefers-reduced-motion: reduce)');
+      expect(reveals.every((element) => element.classList.contains('is-revealed'))).toBe(true);
+    } finally {
+      Object.defineProperty(window, 'IntersectionObserver', {
+        configurable: true,
+        writable: true,
+        value: originalObserver,
+      });
+    }
   });
 });
 

@@ -1,7 +1,28 @@
-export function initReveal(doc: Document = document, win: Window = window): void {
+const MAX_STAGGER_STEPS = 5;
+
+function assignRevealIndices(elements: HTMLElement[], maxSteps: number): void {
+  const groupCounts = new Map<Element, number>();
+
+  for (const element of elements) {
+    const group = element.closest('[data-reveal-group]');
+    if (!group) {
+      element.style.setProperty('--reveal-index', '0');
+      continue;
+    }
+
+    const offsetRaw = Number.parseInt(group.getAttribute('data-reveal-offset') ?? '0', 10);
+    const offset = Number.isFinite(offsetRaw) && offsetRaw > 0 ? offsetRaw : 0;
+    const count = groupCounts.get(group) ?? 0;
+    groupCounts.set(group, count + 1);
+    const index = Math.min(maxSteps, offset + count);
+    element.style.setProperty('--reveal-index', String(index));
+  }
+}
+
+export function initReveal(doc: Document = document, win: Window = window): () => void {
   const elements = [...doc.querySelectorAll<HTMLElement>('.reveal')];
   if (elements.length === 0) {
-    return;
+    return () => {};
   }
 
   const revealAll = () => {
@@ -9,12 +30,22 @@ export function initReveal(doc: Document = document, win: Window = window): void
     elements.forEach((element) => element.classList.add('is-revealed'));
   };
 
+  const styles =
+    typeof win.getComputedStyle === 'function' ? win.getComputedStyle(doc.documentElement) : null;
+  const maxStepsRaw = Number.parseInt(
+    styles?.getPropertyValue('--motion-stagger-max-steps').trim() ?? '',
+    10,
+  );
+  const maxSteps = Number.isFinite(maxStepsRaw) && maxStepsRaw > 0 ? maxStepsRaw : MAX_STAGGER_STEPS;
+
+  assignRevealIndices(elements, maxSteps);
+
   const motionPreference = win.matchMedia('(prefers-reduced-motion: reduce)');
   const Observer = (win as unknown as { IntersectionObserver?: typeof IntersectionObserver })
     .IntersectionObserver;
   if (motionPreference.matches || typeof Observer !== 'function') {
     revealAll();
-    return;
+    return () => {};
   }
 
   const observer = new Observer(
@@ -31,10 +62,18 @@ export function initReveal(doc: Document = document, win: Window = window): void
 
   doc.documentElement.classList.add('reveal-ready');
   elements.forEach((element) => observer.observe(element));
-  motionPreference.addEventListener('change', (event) => {
+
+  const onMotionChange = (event: MediaQueryListEvent) => {
     if (event.matches) {
       observer.disconnect();
       revealAll();
     }
-  });
+  };
+
+  motionPreference.addEventListener?.('change', onMotionChange);
+
+  return () => {
+    observer.disconnect();
+    motionPreference.removeEventListener?.('change', onMotionChange);
+  };
 }
