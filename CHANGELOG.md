@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.0.0 - 2026-12-10
+All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+Initial public release, targeting version `1.0.0` (see `docs/factory/WI-1/07-release-notes.md`).
 
 ### Added
 
