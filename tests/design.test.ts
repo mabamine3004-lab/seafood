@@ -80,4 +80,66 @@ describe('approved design refinements', () => {
       expect(rootTokens, `Missing --motion-${key} in tokens.css`).toContain(`--motion-${key}:`);
     }
   });
+
+  it('animates only transform and opacity across all transitions and keyframes', () => {
+    const transitions = [...styles.matchAll(/transition\s*:\s*([^;]+);/g)].map((m) => m[1].trim());
+    expect(transitions.length).toBeGreaterThan(0);
+
+    for (const value of transitions) {
+      if (value === 'none') {
+        continue;
+      }
+      const segments = value.split(',').map((segment) => segment.trim());
+      for (const segment of segments) {
+        const property = segment.split(/\s+/)[0];
+        expect(['transform', 'opacity']).toContain(property);
+      }
+    }
+
+    expect(styles).not.toMatch(/transition\s*:\s*[^;]*(?:color|background|border|width|height|box-shadow|filter|\ball\b)/);
+
+    const keyframeMatches = [...styles.matchAll(/@keyframes\s+([a-z0-9-]+)\s*\{([\s\S]*?)\n\s*\}/g)];
+    expect(keyframeMatches.length).toBeGreaterThan(5);
+    for (const [, name, body] of keyframeMatches) {
+      const properties = [...body.matchAll(/([a-z-]+)\s*:\s*[^;]+;/g)].map((m) => m[1]);
+      expect(properties.length, `Expected animated properties in @keyframes ${name}`).toBeGreaterThan(0);
+      for (const prop of properties) {
+        expect(['transform', 'opacity']).toContain(prop);
+      }
+    }
+  });
+
+  it('uses centralized motion tokens with no hardcoded durations or curves in main.css', () => {
+    expect(styles).not.toMatch(/:\s*[^;]*\b\d+(?:\.\d+)?m?s\b/);
+    expect(styles).not.toContain('cubic-bezier(');
+    expect(styles).not.toContain('infinite');
+
+    const motion = extractYamlSection('motion');
+    const heroDuration = Number.parseFloat(motion['hero-entrance-duration']);
+    const heroActionsDelay = Number.parseFloat(motion['hero-stagger-actions']);
+    expect(heroDuration + heroActionsDelay).toBeLessThanOrEqual(1000);
+  });
+
+  it('guards scroll timelines with @supports, cancels entrance/reveal delays on focus, and honors reduced motion', () => {
+    expect(styles).toContain(
+      '@supports ((animation-timeline: view()) and (animation-range: entry 0% entry 100%) and (timeline-scope: --hero-tl))',
+    );
+    expect(styles).toContain(
+      ':is(#main-content, .hero-tagline, .hero-actions):is(:focus, :focus-visible, :focus-within)',
+    );
+    expect(styles).toContain('.reveal-ready .reveal:is(:focus, :focus-visible, :focus-within)');
+    expect(styles).toContain('.catch-image-frame.is-revealed .catch-shimmer');
+    expect(styles).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.story-fish-static\s*\{[^}]*display:\s*block;/);
+
+    const timelineRules = [...styles.matchAll(/\{([^{}]*animation-timeline:[^{}]*)\}/g)];
+    expect(timelineRules.length).toBeGreaterThanOrEqual(8);
+    for (const [, body] of timelineRules) {
+      const animationIndex = body.indexOf('animation:');
+      const timelineIndex = body.indexOf('animation-timeline:');
+      const rangeIndex = body.indexOf('animation-range:');
+      expect(animationIndex).toBeGreaterThanOrEqual(0);
+      expect(timelineIndex).toBeGreaterThan(animationIndex);
+      expect(rangeIndex).toBeGreaterThan(animationIndex);
+    }
+  });
 });
