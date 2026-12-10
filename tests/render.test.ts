@@ -266,4 +266,79 @@ describe('static page rendering', () => {
       expect(image.getAttribute('srcset')).toContain('800w');
     }
   });
+
+  it('renders decorative coastal SVGs and Catch shimmer without adding tab stops or requests', () => {
+    const page = renderDocument();
+    const waveSvg = page.querySelector('.hero-wave-svg');
+    const storyFish = page.querySelector('.story-fish');
+    const staticFish = page.querySelector('.story-fish-static');
+    const shimmer = page.querySelector('.catch-shimmer');
+    const coastalLayer = page.querySelector('.hero-coastal-layer');
+    const fishAnchor = page.querySelector('.story-fish-anchor');
+
+    expect(waveSvg).not.toBeNull();
+    expect(storyFish).not.toBeNull();
+    expect(staticFish).not.toBeNull();
+    expect(shimmer).not.toBeNull();
+    expect(coastalLayer?.getAttribute('aria-hidden')).toBe('true');
+    expect(fishAnchor?.getAttribute('aria-hidden')).toBe('true');
+    expect(shimmer?.getAttribute('aria-hidden')).toBe('true');
+
+    for (const svg of [waveSvg, storyFish, staticFish]) {
+      expect(svg?.tagName.toLowerCase()).toBe('svg');
+      expect(svg?.getAttribute('aria-hidden')).toBe('true');
+      expect(svg?.getAttribute('focusable')).toBe('false');
+      expect(svg?.querySelector('[tabindex], a, button, image, use')).toBeNull();
+    }
+
+    expect(page.querySelector('.catch-media')?.closest('.reveal')).toBeNull();
+    expect(fishAnchor?.closest('.reveal')).toBeNull();
+    expect(page.querySelector('#catch [data-reveal-group] .catch-copy.reveal')).not.toBeNull();
+    expect(page.querySelector('#catch [data-reveal-group] .catch-image-frame.reveal')).not.toBeNull();
+  });
+
+  it('wraps About photographs in clipped frames and organizes reveal groups with non-interactive dish rows', () => {
+    const page = renderDocument();
+    const coastFrame = page.querySelector('.about-frame-coast.reveal');
+    const diningFrame = page.querySelector('.about-frame-dining.reveal');
+
+    expect(coastFrame?.querySelector('img.about-coast')).not.toBeNull();
+    expect(diningFrame?.querySelector('img.about-dining')).not.toBeNull();
+    expect(coastFrame?.getAttribute('style')).toContain('--frame-ratio:');
+    expect(diningFrame?.getAttribute('style')).toContain('--frame-ratio:');
+
+    expect(page.querySelector('#menu .menu-header[data-reveal-group] #menu-title.reveal')).not.toBeNull();
+    expect(page.querySelector('#menu .menu-header[data-reveal-group] .section-intro.reveal')).not.toBeNull();
+    expect(page.querySelectorAll('.menu-category[data-reveal-group] h3.reveal')).toHaveLength(
+      requiredCategories.length,
+    );
+    expect(page.querySelectorAll('.dish-list > li.reveal')).toHaveLength(
+      menu.categories.reduce((total, category) => total + category.items.length, 0),
+    );
+    for (const dish of page.querySelectorAll('.dish-list > li')) {
+      expect(dish.hasAttribute('tabindex')).toBe(false);
+      expect(dish.hasAttribute('role')).toBe(false);
+      expect(dish.querySelector('a, button, input, select, textarea, [tabindex]')).toBeNull();
+    }
+
+    expect(page.querySelector('#about [data-reveal-group] #about-title.reveal')).not.toBeNull();
+    expect(page.querySelector('.about-copy[data-reveal-group][data-reveal-offset="1"]')).not.toBeNull();
+    expect(page.querySelector('#reservations .reservation-layout[data-reveal-group] .reservation-intro.reveal')).not.toBeNull();
+    expect(page.querySelector('#reservations .reservation-layout[data-reveal-group] #reservation-form.reveal')).not.toBeNull();
+    expect(page.querySelector('#visit [data-reveal-group] #visit-title.reveal')).not.toBeNull();
+    expect(page.querySelector('#visit [data-reveal-group] .visit-details.reveal')).not.toBeNull();
+    expect(page.querySelector('#visit [data-reveal-group] .map-placeholder.reveal')).not.toBeNull();
+  });
+
+  it('wraps every reservation control in a .field-control focus container', () => {
+    const page = renderDocument();
+    for (const field of ['name', 'phone', 'email', 'date', 'time', 'guests', 'notes']) {
+      const control = page.querySelector(`#${field}`);
+      expect(control?.parentElement?.classList.contains('field-control')).toBe(true);
+      expect(page.querySelector(`label[for="${field}"]`)).not.toBeNull();
+      if (field !== 'notes') {
+        expect(page.querySelector(`#${field}-error.field-error`)).not.toBeNull();
+      }
+    }
+  });
 });
