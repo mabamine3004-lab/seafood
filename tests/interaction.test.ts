@@ -136,16 +136,29 @@ describe('navigation and reveal behavior', () => {
     expect(document.activeElement).toBe(toggle);
   });
 
-  it('closes after navigation link activation', () => {
+  it('closes after navigation link activation without returning focus to the toggle', () => {
     const { toggle, navigation } = setupNav();
     const link = navigation.querySelector<HTMLAnchorElement>('a[href="#menu"]')!;
     link.addEventListener('click', (event) => event.preventDefault());
     fireEvent.click(toggle);
+    link.focus();
     fireEvent.click(link);
 
     expect(navigation.hidden).toBe(true);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(toggle);
+    expect(document.activeElement).not.toBe(toggle);
+  });
+
+  it('does not move focus to the toggle when a desktop navigation link is clicked', () => {
+    const { toggle, navigation } = setupNav(true);
+    const link = navigation.querySelector<HTMLAnchorElement>('a[href="#menu"]')!;
+    link.addEventListener('click', (event) => event.preventDefault());
+    link.focus();
+    fireEvent.click(link);
+
+    expect(navigation.hidden).toBe(false);
+    expect(document.activeElement).toBe(link);
+    expect(document.activeElement).not.toBe(toggle);
   });
 
   it('keeps the desktop navigation available and marks the header on scroll', () => {
@@ -227,6 +240,38 @@ describe('reservation validation', () => {
     expect(invalidTime.errors.time).toContain('times offered');
   });
 
+  it('rejects email addresses with multiple @ characters', () => {
+    const result = validateReservation(
+      validInput({ email: 'a@b@c.com' }),
+      site.reservations.timeSlots,
+      '2026-06-15',
+    );
+    expect(result.payload).toBeNull();
+    expect(result.errors.email).toContain('you@example.com');
+  });
+
+  it('validates against a custom maxGuests limit in validateReservation and initReservationForm', () => {
+    const directResult = validateReservation(
+      validInput({ guests: '9' }),
+      site.reservations.timeSlots,
+      '2026-06-15',
+      8,
+    );
+    expect(directResult.payload).toBeNull();
+    expect(directResult.errors.guests).toBe('Guests must be a whole number from 1 through 8.');
+
+    control('guests').setAttribute('max', '8');
+    const { form, hook } = setupReservation();
+    fillValidForm();
+    control('guests').value = '9';
+    submitForm(form);
+
+    expect(hook).not.toHaveBeenCalled();
+    expect(document.querySelector('#guests-error')?.textContent).toContain(
+      'Guests must be a whole number from 1 through 8.',
+    );
+  });
+
   it.each(['123', '1234567890123456', 'phone-number', '++441326555014']) (
     'rejects an invalid phone value: %s',
     (phone) => {
@@ -295,6 +340,20 @@ describe('reservation validation', () => {
     expect(name.hasAttribute('aria-describedby')).toBe(false);
     expect(document.querySelector<HTMLElement>('#name-error')?.hidden).toBe(true);
     expect(control('email').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('clears an existing status banner when a control fires change', () => {
+    const { form, status } = setupReservation();
+    fillValidForm();
+    submitForm(form);
+    expect(status.classList.contains('success-banner')).toBe(true);
+
+    const timeSelect = control('time');
+    timeSelect.value = site.reservations.timeSlots[1];
+    fireEvent.change(timeSelect);
+
+    expect(status.textContent).toBe('');
+    expect(status.classList.contains('success-banner')).toBe(false);
   });
 
   it.each(['', ' Window seat, if available '])(

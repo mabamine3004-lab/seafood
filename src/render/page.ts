@@ -56,7 +56,7 @@ function renderNavigationLinks(): string {
 
 function renderMenuItem(item: MenuItem): string {
   const tags = item.tags?.length
-    ? `<p class="dish-tags">${item.tags.map((tag) => tagLabels[tag]).join(' · ')}</p>`
+    ? `<p class="dish-tags">${item.tags.map((tag) => escapeHtml(tagLabels[tag] ?? tag)).join(' · ')}</p>`
     : '';
 
   return `<li>
@@ -147,7 +147,7 @@ function renderReservationForm(site: SiteConfig): string {
 
 export function renderPageHtml(site: SiteConfig, menu: MenuData): string {
   const restaurantName = escapeHtml(site.restaurantName);
-  const whatsappUrl = `https://wa.me/${site.visit.whatsappDigits}`;
+  const whatsappUrl = `https://wa.me/${site.visit.whatsappDigits.replace(/\D/g, '')}`;
 
   return `
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -257,7 +257,7 @@ export function renderPageHtml(site: SiteConfig, menu: MenuData): string {
                 </div>
               </div>
             </div>
-            <figure class="map-placeholder reveal" role="region" aria-label="${escapeHtml(site.visit.mapLabel)}">
+            <div class="map-placeholder reveal" role="region" aria-label="${escapeHtml(site.visit.mapLabel)}">
               <svg viewBox="0 0 640 360" aria-hidden="true" focusable="false">
                 <path d="M0 238 C92 198 130 270 218 224 C302 180 350 230 420 184 C492 136 552 174 640 112 L640 360 L0 360 Z" fill="currentColor" opacity="0.16" />
                 <path d="M0 238 C92 198 130 270 218 224 C302 180 350 230 420 184 C492 136 552 174 640 112" fill="none" stroke="currentColor" stroke-width="3" />
@@ -265,11 +265,11 @@ export function renderPageHtml(site: SiteConfig, menu: MenuData): string {
                 <circle cx="420" cy="184" r="12" fill="currentColor" />
                 <circle cx="420" cy="184" r="26" fill="none" stroke="currentColor" stroke-width="2" opacity="0.5" />
               </svg>
-              <figcaption class="map-caption">
+              <div class="map-caption">
                 <p class="map-title">${escapeHtml(site.visit.mapLabel)}</p>
                 <p class="map-coordinates">${escapeHtml(site.visit.mapCoordinatesLabel)}</p>
-              </figcaption>
-            </figure>
+              </div>
+            </div>
           </div>
         </div>
       </section>

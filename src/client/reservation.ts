@@ -7,7 +7,7 @@ import type {
 } from '../types/restaurant';
 
 const fieldOrder = ['name', 'phone', 'email', 'date', 'time', 'guests'] as const;
-const maximumGuests = 12;
+const defaultMaxGuests = 12;
 
 type RequiredField = (typeof fieldOrder)[number];
 interface ReservationControls {
@@ -46,6 +46,7 @@ export function validateReservation(
   input: ReservationFormInput,
   allowedTimeSlots: readonly string[],
   todayLocal: string,
+  maxGuests: number = defaultMaxGuests,
 ): ReservationValidationResult {
   const values: ReservationFormInput = {
     name: input.name.trim(),
@@ -80,7 +81,7 @@ export function validateReservation(
     }
   }
 
-  if (values.email && !/^\S+@\S+\.\S+$/.test(values.email)) {
+  if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
     errors.email = 'Enter an email address in the format you@example.com.';
   }
 
@@ -102,9 +103,9 @@ export function validateReservation(
       !/^\d+$/.test(values.guests) ||
       !Number.isInteger(guests) ||
       guests < 1 ||
-      guests > maximumGuests
+      guests > maxGuests
     ) {
-      errors.guests = 'Guests must be a whole number from 1 through 12.';
+      errors.guests = `Guests must be a whole number from 1 through ${maxGuests}.`;
     }
   }
 
@@ -149,6 +150,9 @@ export function initReservationForm(
   const allowedTimeSlots = [...controls.time.options]
     .map((option) => option.value)
     .filter((value) => value !== '');
+  const parsedMaxGuests = Number(controls.guests.max);
+  const maxGuests =
+    Number.isInteger(parsedMaxGuests) && parsedMaxGuests >= 1 ? parsedMaxGuests : defaultMaxGuests;
   controls.date.min = formatLocalToday(nowProvider());
 
   const linkError = (field: keyof ReservationFormInput, show: boolean) => {
@@ -208,6 +212,7 @@ export function initReservationForm(
     if (field && field in controls) {
       clearError(field as keyof ReservationFormInput);
     }
+    clearStatus();
   });
 
   form.addEventListener('submit', (event) => {
@@ -226,6 +231,7 @@ export function initReservationForm(
       input,
       allowedTimeSlots,
       formatLocalToday(nowProvider()),
+      maxGuests,
     );
 
     (Object.keys(controls) as (keyof ReservationFormInput)[]).forEach(clearError);

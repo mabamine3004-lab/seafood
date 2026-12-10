@@ -21,8 +21,13 @@ describe('approved design refinements', () => {
       ruleBody(':where(a, button, input, select, textarea, [tabindex]):focus-visible'),
     ).toContain('outline: var(--focus-ring) solid var(--focus-ring-color);');
 
-    const darkSurfaces = ruleBody('.site-header, .hero, .catch-section, .site-footer');
+    const darkSurfaces = ruleBody('.skip-link, .site-header, .hero, .catch-section, .site-footer');
     expect(darkSurfaces).toContain('--focus-ring-color: var(--color-tertiary-light);');
+  });
+
+  it('avoids overriding [hidden] with !important and omits dead status-banner rules', () => {
+    expect(styles).not.toMatch(/\[hidden\]\s*\{[^}]*!important/);
+    expect(styles).not.toContain('.reservation-status:empty');
   });
 
   it('distinguishes menu categories from dish names with a 24px Newsreader heading', () => {

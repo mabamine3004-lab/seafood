@@ -46,7 +46,11 @@ export function initNav(doc: Document = document, win: Window = window): () => v
     renderState();
   };
 
-  const onLink = () => closeMenu(true);
+  const onLink = () => {
+    if (isOpen) {
+      closeMenu(false);
+    }
+  };
   const onKeydown = (event: KeyboardEvent) => {
     if (event.key === 'Escape' && isOpen) {
       event.preventDefault();

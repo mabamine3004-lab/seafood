@@ -202,9 +202,10 @@ describe('static page rendering', () => {
     expect(
       visit?.querySelector(`a[href="https://wa.me/${site.visit.whatsappDigits}"]`)?.textContent,
     ).toBe('WhatsApp us');
-    expect(visit?.querySelector('[role="region"]')?.getAttribute('aria-label')).toBe(
-      site.visit.mapLabel,
-    );
+    const mapRegion = visit?.querySelector('[role="region"]');
+    expect(mapRegion?.tagName).toBe('DIV');
+    expect(mapRegion?.querySelector('figcaption')).toBeNull();
+    expect(mapRegion?.getAttribute('aria-label')).toBe(site.visit.mapLabel);
     for (const hour of site.visit.hours) {
       expect(visit?.textContent).toContain(hour.days);
       expect(visit?.textContent).toContain(hour.open);
@@ -215,6 +216,18 @@ describe('static page rendering', () => {
     for (const social of site.social) {
       expect(footer?.querySelector(`a[href="${social.href}"]`)?.textContent).toBe(social.label);
     }
+  });
+
+  it('escapes unmapped menu tags and normalizes whatsapp digits in links', () => {
+    const customSite = structuredClone(site);
+    customSite.visit.whatsappDigits = '+44 1326 555-014';
+    const customMenu = structuredClone(menu);
+    customMenu.categories[0].items[0].tags = ['<img src=x onerror=alert(1)>' as MenuTag];
+
+    const page = renderDocument(customSite, customMenu);
+    expect(page.querySelector('.dish-tags img')).toBeNull();
+    expect(page.querySelector('.dish-tags')?.textContent).toContain('<img src=x onerror=alert(1)>');
+    expect(page.querySelector('#visit a[href="https://wa.me/441326555014"]')).not.toBeNull();
   });
 
   it('exposes semantic landmarks, one h1 and labelled reservation controls', () => {
