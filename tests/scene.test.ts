@@ -62,7 +62,11 @@ vi.mock('three', async (importOriginal) => {
     toneMapping: unknown = actual.NoToneMapping;
     toneMappingExposure = 1;
     outputColorSpace: unknown = actual.SRGBColorSpace;
-    setPixelRatio = vi.fn();
+    private _pixelRatio = 1;
+    setPixelRatio = vi.fn((dpr: number) => {
+      this._pixelRatio = dpr;
+    });
+    getPixelRatio = vi.fn(() => this._pixelRatio);
     setSize = vi.fn();
     setClearColor = vi.fn();
     compileAsync = vi.fn(async () => {});
@@ -167,6 +171,7 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   RepeatWrapping,
+  Scene,
   SRGBColorSpace,
   ShaderMaterial,
   Texture,
@@ -174,6 +179,11 @@ import {
   type WebGLProgramParametersWithUniforms,
   type WebGLRenderer,
 } from 'three';
+import {
+  CoastalGradeShader,
+  createPostProcessing,
+  isDesktopPostProcessingEligible,
+} from '../src/client/scene/postProcessing';
 import {
   createMirrorWater,
   createProceduralWaveNormalMap,
@@ -1341,5 +1351,80 @@ describe('underwater finale module and backdrop loader', () => {
         (globalThis as { createImageBitmap?: unknown }).createImageBitmap = origCreateImageBitmap;
       }
     }
+  });
+});
+
+describe('desktop-only EffectComposer post-processing', () => {
+  it('enables post-processing only on fine-pointer desktop >= 768px and preserves alpha/order/disposal', () => {
+    const fineWin = {
+      innerWidth: 1280,
+      matchMedia: vi.fn((q: string) => ({ matches: q === '(pointer: fine)' })),
+    } as unknown as Window;
+    expect(isDesktopPostProcessingEligible(fineWin)).toBe(true);
+
+    const mobileWin = {
+      innerWidth: 390,
+      matchMedia: vi.fn(() => ({ matches: true })),
+    } as unknown as Window;
+    expect(isDesktopPostProcessingEligible(mobileWin)).toBe(false);
+
+    const coarseWin = {
+      innerWidth: 1280,
+      matchMedia: vi.fn(() => ({ matches: false })),
+    } as unknown as Window;
+    expect(isDesktopPostProcessingEligible(coarseWin)).toBe(false);
+
+    const fakeRenderer = {
+      getPixelRatio: () => 1.5,
+    } as unknown as WebGLRenderer;
+    const scene = new Scene();
+    const camera = new PerspectiveCamera(38, 16 / 10, 0.1, 45);
+    const post = createPostProcessing(fakeRenderer, scene, camera, 1280, 800, {
+      bloomStrength: 0.2,
+      bloomRadius: 0.45,
+      bloomThreshold: 0.9,
+      filmGrainIntensity: 0.07,
+      saturationBoost: 1.08,
+    });
+
+    expect(post.composer.passes).toEqual([
+      post.renderPass,
+      post.bloomPass,
+      post.gradePass,
+      post.outputPass,
+    ]);
+    expect(post.renderPass.clearAlpha).toBe(0);
+    expect(post.bloomPass.strength).toBeCloseTo(0.2, 5);
+    expect(post.bloomPass.threshold).toBeCloseTo(0.9, 5);
+    expect(post.gradePass.uniforms.uFilmGrainIntensity.value).toBeCloseTo(0.07, 5);
+    expect(post.gradePass.uniforms.uSaturationBoost.value).toBeCloseTo(1.08, 5);
+    expect(CoastalGradeShader.fragmentShader).toContain('gl_FragColor = vec4(graded, baseAlpha);');
+
+    const composerRenderSpy = vi.spyOn(post.composer, 'render').mockImplementation(() => {});
+    const composerSizeSpy = vi.spyOn(post.composer, 'setSize');
+    const composerDprSpy = vi.spyOn(post.composer, 'setPixelRatio');
+
+    post.render(2.5);
+    expect(post.gradePass.uniforms.uTime.value).toBeCloseTo(2.5, 5);
+    expect(composerRenderSpy).toHaveBeenCalledTimes(1);
+
+    post.setSize(1440, 900);
+    expect(composerSizeSpy).toHaveBeenCalledWith(1440, 900);
+
+    post.setPixelRatio(1.25);
+    expect(composerDprSpy).toHaveBeenCalledWith(1.25);
+
+    const renderDispose = vi.spyOn(post.renderPass, 'dispose');
+    const bloomDispose = vi.spyOn(post.bloomPass, 'dispose');
+    const gradeDispose = vi.spyOn(post.gradePass, 'dispose');
+    const outputDispose = vi.spyOn(post.outputPass, 'dispose');
+    const composerDispose = vi.spyOn(post.composer, 'dispose');
+
+    post.dispose();
+    expect(renderDispose).toHaveBeenCalledTimes(1);
+    expect(bloomDispose).toHaveBeenCalledTimes(1);
+    expect(gradeDispose).toHaveBeenCalledTimes(1);
+    expect(outputDispose).toHaveBeenCalledTimes(1);
+    expect(composerDispose).toHaveBeenCalledTimes(1);
   });
 });
