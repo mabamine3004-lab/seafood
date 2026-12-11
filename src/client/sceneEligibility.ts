@@ -268,7 +268,8 @@ function readIdleTimeoutMs(doc: Document, win: Window): number {
 
 /**
  * Evaluates 3D scene eligibility synchronously and defers loading the Three.js
- * scene bundle until the page is idle or the visitor starts scrolling.
+ * scene bundle until window load and hero entrance settlement complete (with a
+ * post-load fallback timeout) or the visitor starts scrolling.
  */
 export function initCoastalScene(
   doc: Document = document,
