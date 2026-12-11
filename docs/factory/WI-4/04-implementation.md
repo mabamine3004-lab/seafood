@@ -91,18 +91,49 @@ npm run preview
 ## Verification Results
 
 - **`npm run lint:design`**: Exited `0` (`0` errors, `0` warnings; `39` colors, `10` typography scales, `4` rounding levels, `21` spacing tokens, `28` components).
-- **`npm test`**: Exited `0` — **5 test files, 81 tests passed**:
+- **`npm test`**: Exited `0` — **5 test files, 83 tests passed**:
   - `tests/design.test.ts`: 10/10 passed
   - `tests/render.test.ts`: 19/19 passed
   - `tests/motion.test.ts`: 7/7 passed
-  - `tests/scene.test.ts`: 9/9 passed
+  - `tests/scene.test.ts`: 11/11 passed
   - `tests/interaction.test.ts`: 36/36 passed
 - **`npm run build` (`tsc --noEmit && vite build`)**: Exited `0`:
-  - `dist/index.html`: `26.63 kB` (`5.89 kB` gzip) — `0` `.story-fish` / `.hero-wave-svg` remnants
-  - `dist/assets/index-Ba-2qHT1.css`: `27.28 kB` (`5.49 kB` gzip)
-  - `dist/assets/index-DKytjbuV.js`: `15.95 kB` (`5.90 kB` gzip) — `0` references to `WebGLRenderer` or `MeshoptDecoder`
-  - `dist/assets/coastalScene-Cvokd_Gw.js`: `685.33 kB` (`175.51 kB` gzip) — exclusive dynamic chunk for Three.js + `MeshoptDecoder`
+  - `dist/index.html`: `26.63 kB` (`5.89 kB` gzip)
+  - `dist/assets/index-CMpNrydX.css`: `27.37 kB` (`5.50 kB` gzip)
+  - `dist/assets/index-Dy8D_qKN.js`: `16.03 kB` (`5.93 kB` gzip) — `0` references to `WebGLRenderer` or `MeshoptDecoder`
+  - `dist/assets/coastalScene-BAl2Uan5.js`: `686.11 kB` (`175.76 kB` gzip) — exclusive dynamic chunk for Three.js + `MeshoptDecoder`
 - **`chrome-devtools` Live Production Smoke Check (`http://127.0.0.1:4173/`)**:
-  - Desktop (`1280×800`) and mobile (`390×844`): `sceneState === "active"`, `scrollWidth === clientWidth` (`1280 === 1280`, `390 === 390`), `0` console errors, all 23 requests returned HTTP `200` (including all 3 `.glb` models and 9 decoded WebP texture blobs).
+  - Desktop (`1280×800`, Hero / Mid-scroll / Catch of the Day): `sceneState === "active"`, visible sculpted teal ocean swells with Fresnel highlights and caustics, smooth spine-to-tail sea bream swim arc, plated sea bream centered on `ceramic-plate.glb` inside `.catch-stage`, `scrollWidth === clientWidth` (`1280 === 1280`), `0` console errors.
+  - Mobile (`390×844`, Hero / Catch of the Day): `sceneState === "active"`, sea bream + ocean surface framed cleanly in upper clear corridor above `.hero::after` scrim, compact hero typography (`46px` / `line-height: 46.92px` = `1.02` / `letter-spacing: -1.15px` = `-0.025em`), plated fish inside `.catch-stage` below `.catch-copy`, `scrollWidth === clientWidth` (`390 === 390`), `0` console errors.
   - Reduced motion (`prefers-reduced-motion: reduce`): `sceneState === "fallback"`, `coastalScene` JS chunk and `.glb` models not fetched, `plated-catch-fallback.avif` rendered at `1200×900` (`opacity: 1`), `0` console errors.
   - Full multi-viewport (`375`, `390`, `768`, `1280` px) screenshot, trace, and Lighthouse Mobile audit remain for Stage 6 QA (`AC24`), and `2.0.0` version bump remains for Stage 7 Release (`AC25`).
+
+---
+
+## Rework Round 1 — Review Findings & Fixes
+
+Addressed all 4 blocking correctness bugs and all 3 non-blocking findings from `docs/factory/WI-4/05-review.md`, with Three.js shader and lifecycle APIs re-verified against `context7` (`/mrdoob/three.js` `AnimationMixer.getRoot`/`uncacheRoot`, `PMREMGenerator.dispose`, and `meshphysical.glsl.js` `#include <opaque_fragment>` / `outgoingLight` / `diffuseColor`):
+
+1. **Finding 1 (Ocean `KHR_mesh_quantization` bounds & wave amplitude — Critical)**:
+   - Removed `Box3().setFromObject(oceanGltf.scene)` and computed `oceanUniforms.uPatchMinXZ` / `uPatchSizeXZ` directly from `mesh.geometry.computeBoundingBox()` inside the ocean mesh traversal in `src/client/scene/coastalScene.ts`.
+   - Scaled vertex swell displacement in geometry-local space (`(swellA * 0.02 + swellB * 0.009) * swellScale` over `vOceanPatchUv`) and set `mesh.frustumCulled = false` on the vertex-displaced ocean mesh.
+   - Added quantized-mesh regression assertion in `tests/scene.test.ts` verifying `uPatchMinXZ` / `uPatchSizeXZ` match `mesh.geometry.boundingBox` (`[-1, 1]`, size `(2, 2)`) and geometry-local swell scaling is used.
+2. **Finding 2 (Fish `KHR_mesh_quantization` `uMinZ` / `uSpanZ` / `uSwimAmp` — High)**:
+   - Computed `swimUniforms.uMinZ` and `swimUniforms.uSpanZ` from `mesh.geometry.computeBoundingBox()` inside the fish mesh traversal, and scaled `uSwimAmp` by `fishSwimAmpScale = geomSpanZ / normalizedFish.size.z` both at init and per-frame in `animate()`.
+   - Added quantized fish mesh regression assertion in `tests/scene.test.ts` verifying `uMinZ === -1.0`, `uSpanZ === 2.0`, and `uSwimAmp === 0.28` (`0.14 * 2.0`) before and after frame updates.
+3. **Finding 3 (Ocean Fresnel space & tone-mapping/sRGB pipeline — High)**:
+   - Updated `enhanceOceanMaterial` in `src/client/scene/coastalScene.ts` (`customProgramCacheKey` bumped to `'atlantic-ocean-surface-v3'`) to compute Fresnel in consistent view space using Three.js's built-in `normal` and `normalize(vViewPosition)`, and injected Fresnel, caustics, and edge alpha before `#include <opaque_fragment>` (updating linear `outgoingLight` and `diffuseColor.a` prior to `#include <tonemapping_fragment>` and `#include <colorspace_fragment>`).
+   - Added shader inspection assertions in `tests/scene.test.ts` confirming injection ordering before `#include <opaque_fragment>`, consistent `normal` / `vViewPosition` usage, and absence of `cameraPosition - vOceanWorldPos`, `vNormal`, or `gl_FragColor`.
+4. **Finding 4 (`AnimationMixer.uncacheRoot` root identity — High)**:
+   - Changed `destroy()` in `src/client/scene/coastalScene.ts` to call `mixer.uncacheRoot(mixer.getRoot())` (matching `normalizedFish.pivot` passed to `new AnimationMixer`).
+   - Updated `MockAnimationMixer` in `tests/scene.test.ts` to record its constructor `root` and return it from `getRoot()`, asserting `expect(mocks.mixerUncacheRoot).toHaveBeenCalledWith(mocks.lastMixerRoot)`.
+5. **Finding 5 (`rgba(...)` CSS color parsing & `tokens.arcPeak` — Medium)**:
+   - Updated `readCssColor` in `src/client/scene/coastalScene.ts` to convert `rgba(r, g, b, a)` / `rgb(r g b / a)` tokens into `rgb(r, g, b)` so `--color-sea-caustic` takes effect directly.
+   - Wired `tokens.arcPeak` into `arcMidX = MathUtils.lerp(heroX, _scratchPlatePos.x, arcPeakT)` in `animate()`.
+   - Added `readSceneTokens` `rgba(...)` parsing coverage in `tests/scene.test.ts`.
+6. **Finding 6 (Partial init teardown, `envRenderTarget` disposal, & mid-load abort — Medium)**:
+   - Moved `destroy()` definition ahead of `PMREMGenerator`/`RoomEnvironment` and lights setup, wrapped post-renderer setup and mesh wiring in `try/catch { destroy(); return null; }`, retained `envRenderTarget = pmremGenerator.fromScene(room, 0.04)` and disposed `envRenderTarget` in `destroy()`, and wired an `AbortSignal` from `initCoastalScene` (`src/client/sceneEligibility.ts`) into `mountCoastalScene` (`manager.abort()` + `destroy()`).
+   - Added tests in `tests/scene.test.ts` covering `PMREMGenerator` error cleanup (`envRenderTarget.dispose`, `renderer.dispose`, `forceContextLoss`, canvas removal) and mid-load `prefers-reduced-motion` abort.
+7. **Finding 7 (Mobile hero framing & compact hero typography tokens — Low)**:
+   - Adjusted mobile (`< 768px`) `heroY = 0.18 * frustumHeight` and ocean `y = 0.1 * frustumHeight` in `src/client/scene/coastalScene.ts` so the swimming fish and ocean swells sit cleanly in the upper 42% corridor above `.hero::after`'s bottom scrim (visually confirmed on `390×844` in `chrome-devtools`).
+   - Applied `--tracking-hero-compact` and `--leading-hero-compact` by default on `.hero h1` in `src/styles/main.css` and desktop `--tracking-hero` / `--leading-hero` inside `@media (min-width: 48rem)`.
