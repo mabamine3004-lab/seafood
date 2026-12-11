@@ -348,4 +348,90 @@ describe('coastal motion driver selection and math', () => {
     media.setMatches(false);
     expect(document.documentElement.dataset.storyDriver).toBe('raf');
   });
+
+  it('permanently settles the hero entrance on focusin, animationend, pre-existing focus, and reduced motion without replaying on blur', () => {
+    mockCssSupports(true);
+    cleanupMotion = initCoastalMotion();
+    const hero = document.querySelector<HTMLElement>('#home')!;
+    const cta = hero.querySelector<HTMLAnchorElement>('.hero-actions a')!;
+
+    expect(hero.classList.contains('is-hero-settled')).toBe(false);
+    fireEvent.focusIn(cta);
+    expect(hero.classList.contains('is-hero-settled')).toBe(true);
+    fireEvent.focusOut(cta);
+    expect(hero.classList.contains('is-hero-settled')).toBe(true);
+
+    // animationend on .hero-actions settles the hero only for hero-enter (or empty animationName)
+    cleanupMotion();
+    cleanupMotion = null;
+    hero.classList.remove('is-hero-settled');
+    cleanupMotion = initCoastalMotion();
+    const heroActions = hero.querySelector<HTMLElement>('.hero-actions')!;
+
+    const unrelatedAnimation = new Event('animationend', { bubbles: true }) as AnimationEvent;
+    Object.defineProperty(unrelatedAnimation, 'animationName', { value: 'other-anim' });
+    heroActions.dispatchEvent(unrelatedAnimation);
+    expect(hero.classList.contains('is-hero-settled')).toBe(false);
+
+    const heroEnterEnd = new Event('animationend', { bubbles: true }) as AnimationEvent;
+    Object.defineProperty(heroEnterEnd, 'animationName', { value: 'hero-enter' });
+    heroActions.dispatchEvent(heroEnterEnd);
+    expect(hero.classList.contains('is-hero-settled')).toBe(true);
+
+    // Pre-existing focus inside #home settles immediately on init
+    cleanupMotion();
+    cleanupMotion = null;
+    hero.classList.remove('is-hero-settled');
+    const heading = hero.querySelector<HTMLElement>('#main-content')!;
+    heading.focus();
+    cleanupMotion = initCoastalMotion();
+    expect(hero.classList.contains('is-hero-settled')).toBe(true);
+    heading.blur();
+    expect(hero.classList.contains('is-hero-settled')).toBe(true);
+
+    // Starting in or toggling reduced motion keeps hero settled even if reduced motion is turned off later
+    cleanupMotion();
+    cleanupMotion = null;
+    hero.classList.remove('is-hero-settled');
+    const media = mockReducedMotion(true);
+    cleanupMotion = initCoastalMotion();
+    expect(hero.classList.contains('is-hero-settled')).toBe(true);
+    media.setMatches(false);
+    expect(hero.classList.contains('is-hero-settled')).toBe(true);
+  });
+
+  it('caches computed motion config in rAF fallback and refreshes on resize instead of per scroll frame', () => {
+    mockCssSupports(false);
+    Reflect.deleteProperty(window, 'IntersectionObserver');
+    const queue: FrameRequestCallback[] = [];
+    Object.defineProperty(window, 'requestAnimationFrame', {
+      configurable: true,
+      value: vi.fn((cb: FrameRequestCallback) => {
+        queue.push(cb);
+        return queue.length;
+      }),
+    });
+    Object.defineProperty(window, 'cancelAnimationFrame', {
+      configurable: true,
+      value: vi.fn(),
+    });
+
+    const computedStyleSpy = vi.spyOn(window, 'getComputedStyle');
+    cleanupMotion = initCoastalMotion();
+    expect(computedStyleSpy).toHaveBeenCalledTimes(1);
+
+    // Initial scheduled frame + subsequent scroll frames reuse cached config
+    queue.shift()?.(16);
+    fireEvent.scroll(window);
+    queue.shift()?.(32);
+    fireEvent.scroll(window);
+    queue.shift()?.(48);
+    expect(computedStyleSpy).toHaveBeenCalledTimes(1);
+
+    // Resize refreshes the cached config once
+    fireEvent.resize(window);
+    expect(computedStyleSpy).toHaveBeenCalledTimes(2);
+    queue.shift()?.(64);
+    expect(computedStyleSpy).toHaveBeenCalledTimes(2);
+  });
 });

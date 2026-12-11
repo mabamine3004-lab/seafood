@@ -337,6 +337,7 @@ function readMotionConfig(doc: Document, win: Window) {
 export function initCoastalMotion(doc: Document = document, win: Window = window): () => void {
   const root = doc.documentElement;
   const heroSection = doc.querySelector<HTMLElement>('#home');
+  const heroActions = heroSection?.querySelector<HTMLElement>('.hero-actions') ?? null;
   const heroImage = doc.querySelector<HTMLElement>('.hero-image');
   const heroCoastal = doc.querySelector<HTMLElement>('.hero-coastal-layer');
   const heroWaveBand = doc.querySelector<HTMLElement>('.hero-wave-band');
@@ -356,9 +357,31 @@ export function initCoastalMotion(doc: Document = document, win: Window = window
   let rafId: number | null = null;
   let observer: IntersectionObserver | null = null;
   let rafListenersAttached = false;
+  let cachedConfig: ReturnType<typeof readMotionConfig> | null = null;
+  let heroSettled = false;
   let storyVisible = true;
   let aboutVisible = true;
   const intersectingStoryTargets = new Set<Element>();
+
+  const onHeroActionsAnimationEnd = (event: AnimationEvent) => {
+    if (event.target === heroActions && (!event.animationName || event.animationName === 'hero-enter')) {
+      settleHeroEntrance();
+    }
+  };
+
+  const detachHeroSettlementListeners = () => {
+    heroSection?.removeEventListener('focusin', settleHeroEntrance);
+    heroActions?.removeEventListener('animationend', onHeroActionsAnimationEnd);
+  };
+
+  const settleHeroEntrance = () => {
+    if (heroSettled) {
+      return;
+    }
+    heroSettled = true;
+    heroSection?.classList.add('is-hero-settled');
+    detachHeroSettlementListeners();
+  };
 
   const clearInlineStyles = () => {
     for (const el of [
@@ -389,7 +412,7 @@ export function initCoastalMotion(doc: Document = document, win: Window = window
       return;
     }
 
-    const { caps, waveParams, fishTokens } = readMotionConfig(doc, win);
+    const { caps, waveParams, fishTokens } = cachedConfig ?? (cachedConfig = readMotionConfig(doc, win));
     const viewportHeight = win.innerHeight || doc.documentElement.clientHeight || 800;
     const viewportWidth = win.innerWidth || doc.documentElement.clientWidth || 1280;
 
@@ -478,6 +501,11 @@ export function initCoastalMotion(doc: Document = document, win: Window = window
     }
   };
 
+  const onResize = () => {
+    cachedConfig = readMotionConfig(doc, win);
+    scheduleFrame();
+  };
+
   const detachRafDriver = () => {
     cancelPendingFrame();
     if (observer) {
@@ -487,13 +515,15 @@ export function initCoastalMotion(doc: Document = document, win: Window = window
     intersectingStoryTargets.clear();
     if (rafListenersAttached) {
       win.removeEventListener('scroll', scheduleFrame);
-      win.removeEventListener('resize', scheduleFrame);
+      win.removeEventListener('resize', onResize);
       doc.removeEventListener('visibilitychange', onVisibilityChange);
       rafListenersAttached = false;
     }
+    cachedConfig = null;
   };
 
   const attachRafDriver = () => {
+    cachedConfig = readMotionConfig(doc, win);
     const Observer = (win as unknown as { IntersectionObserver?: typeof IntersectionObserver })
       .IntersectionObserver;
 
@@ -541,7 +571,7 @@ export function initCoastalMotion(doc: Document = document, win: Window = window
     }
 
     win.addEventListener('scroll', scheduleFrame, { passive: true });
-    win.addEventListener('resize', scheduleFrame, { passive: true });
+    win.addEventListener('resize', onResize, { passive: true });
     doc.addEventListener('visibilitychange', onVisibilityChange);
     rafListenersAttached = true;
     scheduleFrame();
@@ -550,6 +580,9 @@ export function initCoastalMotion(doc: Document = document, win: Window = window
   const applyDriver = (reducedMotion: boolean) => {
     detachRafDriver();
     clearInlineStyles();
+    if (reducedMotion) {
+      settleHeroEntrance();
+    }
     try {
       activeDriver = selectMotionDriver(win, reducedMotion);
       root.dataset.storyDriver = activeDriver;
@@ -571,10 +604,19 @@ export function initCoastalMotion(doc: Document = document, win: Window = window
   };
 
   applyDriver(motionQuery?.matches ?? false);
+  if (heroSection && !heroSettled) {
+    if (heroSection.contains(doc.activeElement)) {
+      settleHeroEntrance();
+    } else {
+      heroSection.addEventListener('focusin', settleHeroEntrance);
+      heroActions?.addEventListener('animationend', onHeroActionsAnimationEnd);
+    }
+  }
   motionQuery?.addEventListener?.('change', onMotionChange);
 
   return () => {
     motionQuery?.removeEventListener?.('change', onMotionChange);
+    detachHeroSettlementListeners();
     detachRafDriver();
     clearInlineStyles();
   };
