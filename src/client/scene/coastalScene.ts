@@ -52,8 +52,10 @@ import {
   computeFinaleScrollProgress,
   createEmptyTimelinePose,
   evaluateFinaleTimeline,
+  evaluateStoryCamera,
   evaluateStoryTimeline,
   resolveSceneDomain,
+  type TimelineCameraTokens,
   type TimelineDomain,
 } from './scrollTimeline';
 import {
@@ -484,6 +486,29 @@ function disposeObjectSubtree(root: Object3D): void {
   }
 }
 
+function disposeTextureWithImage(texture: Texture | null | undefined): void {
+  if (!texture) {
+    return;
+  }
+  const imgLike = texture.image as { close?: () => void } | undefined;
+  imgLike?.close?.();
+  texture.dispose();
+}
+
+function disposeSubtreeWithSkeletons(root: Object3D): void {
+  const skeletons = new Set<Skeleton>();
+  root.traverse((child) => {
+    const skMesh = child as SkinnedMesh;
+    if (skMesh.isSkinnedMesh && skMesh.skeleton) {
+      skeletons.add(skMesh.skeleton);
+    }
+  });
+  for (const skeleton of skeletons) {
+    skeleton.dispose();
+  }
+  disposeObjectSubtree(root);
+}
+
 function upgradeFishMaterial(
   source: MeshStandardMaterial,
   tokens: SceneTokens,
@@ -565,6 +590,12 @@ export async function mountCoastalScene(
   }
 
   let tokens = readSceneTokens(doc, win);
+  const cameraTokens: TimelineCameraTokens = {
+    heroZ: tokens.cameraHeroZ,
+    catchZ: tokens.cameraCatchZ,
+    finaleZ: tokens.cameraFinaleZ,
+    baseY: tokens.cameraY,
+  };
   _underwaterTintColor.set(tokens.fishUnderwaterTint);
 
   const stageRect0 = stageEl.getBoundingClientRect();
@@ -617,6 +648,9 @@ export async function mountCoastalScene(
   let intersectionObserver: IntersectionObserver | null = null;
   let windowResizeAttached = false;
   let pointerListenerAttached = false;
+  let unattachedFishScene: Object3D | null = null;
+  let unattachedPlateScene: Object3D | null = null;
+  let unattachedBackdropTexture: Texture | null = null;
 
   const isFinePointerDesktop =
     typeof win.matchMedia === 'function' && win.matchMedia('(pointer: fine)').matches;
@@ -718,6 +752,21 @@ export async function mountCoastalScene(
     renderer.setAnimationLoop(null);
   };
 
+  const disposeUnattachedAssets = () => {
+    if (unattachedFishScene) {
+      disposeSubtreeWithSkeletons(unattachedFishScene);
+      unattachedFishScene = null;
+    }
+    if (unattachedPlateScene) {
+      disposeSubtreeWithSkeletons(unattachedPlateScene);
+      unattachedPlateScene = null;
+    }
+    if (unattachedBackdropTexture) {
+      disposeTextureWithImage(unattachedBackdropTexture);
+      unattachedBackdropTexture = null;
+    }
+  };
+
   const destroy = () => {
     if (destroyed) {
       return;
@@ -749,6 +798,8 @@ export async function mountCoastalScene(
     doc.removeEventListener('visibilitychange', onVisibilityChange);
     canvasEl.removeEventListener('webglcontextlost', onContextLost);
 
+    disposeUnattachedAssets();
+
     if (mixer) {
       mixer.stopAllAction();
       mixer.uncacheRoot(mixer.getRoot());
@@ -756,27 +807,26 @@ export async function mountCoastalScene(
       swimAction = null;
     }
 
-    const skeletons = new Set<Skeleton>();
-    scene.traverse((child) => {
-      const skMesh = child as SkinnedMesh;
-      if (skMesh.isSkinnedMesh && skMesh.skeleton) {
-        skeletons.add(skMesh.skeleton);
-      }
-    });
-    for (const skeleton of skeletons) {
-      skeleton.dispose();
+    if (mirrorWater) {
+      scene.remove(mirrorWater.group);
+      mirrorWater.dispose();
+      mirrorWater = null;
     }
 
-    mirrorWater?.dispose();
-    mirrorWater = null;
-
-    underwaterFinale?.dispose();
-    underwaterFinale = null;
+    if (underwaterFinale) {
+      scene.remove(
+        underwaterFinale.group,
+        underwaterFinale.cyanRimLight,
+        underwaterFinale.violetRimLight,
+      );
+      underwaterFinale.dispose();
+      underwaterFinale = null;
+    }
 
     postProcessing?.dispose();
     postProcessing = null;
 
-    disposeObjectSubtree(scene);
+    disposeSubtreeWithSkeletons(scene);
     if (envRenderTarget) {
       envRenderTarget.texture?.dispose();
       envRenderTarget.dispose?.();
@@ -800,6 +850,11 @@ export async function mountCoastalScene(
   }
 
   function onPointerMove(event: PointerEvent) {
+    if (event.pointerType === 'touch') {
+      pointerNormX = 0;
+      pointerNormY = 0;
+      return;
+    }
     const w = win.innerWidth || stageWidth || 1;
     const h = win.innerHeight || stageHeight || 1;
     pointerNormX = (event.clientX / w) * 2 - 1;
@@ -811,6 +866,10 @@ export async function mountCoastalScene(
       return;
     }
     tokens = readSceneTokens(doc, win);
+    cameraTokens.heroZ = tokens.cameraHeroZ;
+    cameraTokens.catchZ = tokens.cameraCatchZ;
+    cameraTokens.finaleZ = tokens.cameraFinaleZ;
+    cameraTokens.baseY = tokens.cameraY;
     _underwaterTintColor.set(tokens.fishUnderwaterTint);
     const rect = stageEl!.getBoundingClientRect();
     stageWidth = Math.max(1, rect.width || win.innerWidth || stageWidth);
@@ -825,8 +884,19 @@ export async function mountCoastalScene(
     postProcessing?.setPixelRatio(scale);
     postProcessing?.setSize(stageWidth, stageHeight);
 
+    if (lastDomain === 'story') {
+      evaluateStoryCamera(currentStoryP, _pose, cameraTokens);
+    }
+    camera.position.set(_pose.cameraX, _pose.cameraY, _pose.cameraZ);
+    camera.lookAt(0, _pose.lookAtY, 0);
+    camera.updateMatrixWorld();
+
     updateProjectionBounds();
     underwaterFinale?.resize(camera, scale);
+
+    camera.rotation.x += currentTiltX;
+    camera.rotation.y += currentTiltY;
+    camera.updateMatrixWorld();
   }
 
   const anyRegionInView = (): boolean => storyInView || visitInView || footerInView;
@@ -856,10 +926,11 @@ export async function mountCoastalScene(
     }
 
     timer.update();
-    const delta = Math.min(timer.getDelta(), 0.1);
+    const rawDelta = timer.getDelta();
+    const delta = Math.min(rawDelta, 0.1);
     const elapsed = timer.getElapsed();
 
-    adaptiveResolution?.recordFrame(delta);
+    adaptiveResolution?.recordFrame(Math.min(rawDelta, 1.0));
     if (destroyed) {
       return;
     }
@@ -897,8 +968,11 @@ export async function mountCoastalScene(
       }
       lastDomain = 'story';
 
-      // Set base camera Z from segment first so DOM projection aligns cleanly
-      camera.position.set(0, tokens.cameraY, MathUtils.lerp(tokens.cameraHeroZ, tokens.cameraCatchZ, currentStoryP));
+      // Set exact untilted keyframed camera pose first so DOM-to-world projection stays invariant to mouse tilt
+      evaluateStoryCamera(currentStoryP, _pose, cameraTokens);
+      camera.position.set(_pose.cameraX, _pose.cameraY, _pose.cameraZ);
+      camera.lookAt(0, _pose.lookAtY, 0);
+      camera.updateMatrixWorld();
       updateProjectionBounds();
 
       const plateRestY = _scratchPlatePos.y + plateNormHeight * plateWorldScale * 0.34;
@@ -910,6 +984,7 @@ export async function mountCoastalScene(
         plateWorldScale,
         heroFishScale,
         _pose,
+        cameraTokens,
       );
     } else {
       targetFinaleF = computeFinaleTarget();
@@ -919,7 +994,7 @@ export async function mountCoastalScene(
         currentFinaleF = MathUtils.damp(currentFinaleF, targetFinaleF, tokens.scrollDamping, delta);
       }
       lastDomain = 'finale';
-      evaluateFinaleTimeline(currentFinaleF, isWide, heroFishScale, _pose);
+      evaluateFinaleTimeline(currentFinaleF, isWide, heroFishScale, _pose, cameraTokens);
     }
 
     // Apply camera pose + bounded desktop mouse tilt (<= 3 deg)
@@ -1078,14 +1153,22 @@ export async function mountCoastalScene(
 
   const manager = new LoadingManager();
   const internalAbort = typeof AbortController === 'function' ? new AbortController() : null;
-  loadTimeoutId = win.setTimeout(() => {
+  let loadAborted = false;
+  const abortLoad = () => {
+    if (loadAborted) {
+      return;
+    }
+    loadAborted = true;
     manager.abort();
     internalAbort?.abort();
+  };
+
+  loadTimeoutId = win.setTimeout(() => {
+    abortLoad();
   }, tokens.loadTimeoutMs);
 
   const onAbort = () => {
-    manager.abort();
-    internalAbort?.abort();
+    abortLoad();
     destroy();
   };
   if (signal) {
@@ -1100,19 +1183,45 @@ export async function mountCoastalScene(
   const loader = new GLTFLoader(manager);
   loader.setMeshoptDecoder(MeshoptDecoder);
 
-  let fishGltf: GLTF;
-  let plateGltf: GLTF;
-  let backdropTexture: Texture;
+  const trackRejectAbort = <T>(promise: Promise<T>): Promise<T> =>
+    promise.catch((err) => {
+      internalAbort?.abort();
+      throw err;
+    });
+
+  let fishGltf: GLTF | null = null;
+  let plateGltf: GLTF | null = null;
+  let backdropTexture: Texture | null = null;
 
   try {
-    [fishGltf, plateGltf, backdropTexture] = await Promise.all([
-      loader.loadAsync('/models/sea-bream-rigged.glb'),
-      loader.loadAsync('/models/ceramic-plate.glb'),
-      loadFinaleBackdropTexture(internalAbort?.signal ?? signal),
+    const [fishResult, plateResult, backdropResult] = await Promise.allSettled([
+      trackRejectAbort(loader.loadAsync('/models/sea-bream-rigged.glb')),
+      trackRejectAbort(loader.loadAsync('/models/ceramic-plate.glb')),
+      trackRejectAbort(loadFinaleBackdropTexture(internalAbort?.signal ?? signal)),
     ]);
-  } catch {
-    destroy();
-    return null;
+
+    if (fishResult.status === 'fulfilled') {
+      fishGltf = fishResult.value;
+      unattachedFishScene = fishGltf.scene;
+    }
+    if (plateResult.status === 'fulfilled') {
+      plateGltf = plateResult.value;
+      unattachedPlateScene = plateGltf.scene;
+    }
+    if (backdropResult.status === 'fulfilled') {
+      backdropTexture = backdropResult.value;
+      unattachedBackdropTexture = backdropTexture;
+    }
+
+    if (
+      fishResult.status !== 'fulfilled' ||
+      plateResult.status !== 'fulfilled' ||
+      backdropResult.status !== 'fulfilled'
+    ) {
+      disposeUnattachedAssets();
+      destroy();
+      return null;
+    }
   } finally {
     if (loadTimeoutId !== null) {
       win.clearTimeout(loadTimeoutId);
@@ -1120,10 +1229,8 @@ export async function mountCoastalScene(
     }
   }
 
-  if (destroyed || signal?.aborted) {
-    disposeObjectSubtree(fishGltf.scene);
-    disposeObjectSubtree(plateGltf.scene);
-    backdropTexture.dispose();
+  if (destroyed || signal?.aborted || !fishGltf || !plateGltf || !backdropTexture) {
+    disposeUnattachedAssets();
     destroy();
     return null;
   }
@@ -1160,6 +1267,7 @@ export async function mountCoastalScene(
       }
     });
     fishRig.add(normalizedFish.pivot);
+    unattachedFishScene = null;
 
     if (fishGltf.animations && fishGltf.animations.length > 0) {
       mixer = new AnimationMixer(normalizedFish.pivot);
@@ -1182,6 +1290,7 @@ export async function mountCoastalScene(
       }
     });
     plateGroup.add(normalizedPlate.pivot);
+    unattachedPlateScene = null;
     plateGroup.visible = false;
 
     mirrorWater = createMirrorWater({
@@ -1191,6 +1300,7 @@ export async function mountCoastalScene(
       seaCausticColor: tokens.seaCaustic,
       reflectivity: tokens.waterReflectivity,
       flowSpeed: tokens.waterFlowSpeed,
+      causticStrength: tokens.causticStrength,
     });
     scene.add(mirrorWater.group);
 
@@ -1200,11 +1310,13 @@ export async function mountCoastalScene(
       edgeMaskColor: tokens.finaleEdgeMask,
       cyanColor: tokens.lightFinaleCyan,
       violetColor: tokens.lightFinaleViolet,
+      raysColor: tokens.seaCaustic,
       shimmerOpacity: tokens.finaleShimmerOpacity,
       raysOpacity: tokens.finaleRaysOpacity,
       cyanIntensity: tokens.finaleCyanIntensity,
       violetIntensity: tokens.finaleVioletIntensity,
     });
+    unattachedBackdropTexture = null;
     underwaterFinale.resize(camera, initialScale);
     scene.add(
       underwaterFinale.group,
@@ -1231,11 +1343,13 @@ export async function mountCoastalScene(
 
     await renderer.compileAsync(scene, camera);
   } catch {
+    disposeUnattachedAssets();
     destroy();
     return null;
   }
 
   if (destroyed || signal?.aborted) {
+    disposeUnattachedAssets();
     destroy();
     return null;
   }
@@ -1244,6 +1358,10 @@ export async function mountCoastalScene(
   currentStoryP = targetStoryP;
   targetFinaleF = computeFinaleTarget();
   currentFinaleF = targetFinaleF;
+  evaluateStoryCamera(currentStoryP, _pose, cameraTokens);
+  camera.position.set(_pose.cameraX, _pose.cameraY, _pose.cameraZ);
+  camera.lookAt(0, _pose.lookAtY, 0);
+  camera.updateMatrixWorld();
   updateProjectionBounds();
 
   const ResizeObs = (win as unknown as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;

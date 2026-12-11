@@ -1250,9 +1250,14 @@ describe('keyframed scroll choreography timeline and bounded mouse tilt', () => 
     expect(pose.rollRad).toBeCloseTo(MathUtils.degToRad(-34), 5);
     expect(pose.underwaterTint).toBeCloseTo(0.65, 5);
 
-    // Rise & pulse 2 (0.55), then clear tint & plate settle (0.88..1.00)
+    // Rise & pulse 2 (0.55), arc to plate (0.68), then clear tint & plate settle (0.88..1.00)
     evaluateStoryTimeline(0.55, true, platePos, plateRestY, plateScale, heroFishScale, pose);
     expect(pose.plateAppear).toBeGreaterThan(0.5);
+
+    evaluateStoryTimeline(0.68, true, platePos, plateRestY, plateScale, heroFishScale, pose);
+    expect(pose.fishX).toBeCloseTo(platePos.x * 0.7, 5);
+    expect(pose.fishY).toBeCloseTo(platePos.y + 0.26, 5);
+    expect(pose.fishZ).toBeCloseTo(0.45, 5);
 
     evaluateStoryTimeline(1.5, true, platePos, plateRestY, plateScale, heroFishScale, pose);
     expect(pose.fishX).toBeCloseTo(platePos.x, 5);
@@ -1262,7 +1267,7 @@ describe('keyframed scroll choreography timeline and bounded mouse tilt', () => 
     expect(pose.waterOpacity).toBe(0);
 
     // Deterministic forward vs reverse scroll equality across all key story beats
-    const samples = [0, 0.01, 0.12, 0.25, 0.36, 0.48, 0.62, 0.78, 0.92, 1];
+    const samples = [0, 0.01, 0.12, 0.25, 0.36, 0.48, 0.62, 0.68, 0.78, 0.92, 1];
     const forward = samples.map((p) => {
       const out = createEmptyTimelinePose();
       evaluateStoryTimeline(p, true, platePos, plateRestY, plateScale, heroFishScale, out);
@@ -1298,6 +1303,18 @@ describe('keyframed scroll choreography timeline and bounded mouse tilt', () => 
       return out;
     });
     expect(finaleReverse.reverse()).toEqual(finaleForward);
+
+    // Custom SceneTokens camera Z & Y values propagate into story and finale evaluations
+    const customCamTokens = { heroZ: 7.0, catchZ: 4.5, finaleZ: 6.4, baseY: 0.25 };
+    evaluateStoryTimeline(0, true, platePos, plateRestY, plateScale, heroFishScale, pose, customCamTokens);
+    expect(pose.cameraZ).toBeCloseTo(7.0, 5);
+    expect(pose.cameraY).toBeCloseTo(0.25, 5);
+    evaluateStoryTimeline(1, true, platePos, plateRestY, plateScale, heroFishScale, pose, customCamTokens);
+    expect(pose.cameraZ).toBeCloseTo(4.5, 5);
+    evaluateFinaleTimeline(0, true, heroFishScale, pose, customCamTokens);
+    expect(pose.cameraZ).toBeCloseTo(6.4, 5);
+    evaluateFinaleTimeline(1, true, heroFishScale, pose, customCamTokens);
+    expect(pose.cameraZ).toBeCloseTo(6.2, 5);
   });
 
   it('resolves story/curtain/finale domains, computes finale progress, and clamps mouse tilt <= 3 deg', () => {
@@ -1337,6 +1354,7 @@ describe('hero planar mirror water', () => {
       seaCausticColor: '#b6e8f0',
       reflectivity: 0.58,
       flowSpeed: 0.018,
+      causticStrength: 0.28,
     });
 
     const rt = water.reflector.getRenderTarget();
@@ -1354,6 +1372,8 @@ describe('hero planar mirror water', () => {
 
     const ceilMat = water.ceilingMesh.material as ShaderMaterial;
     expect(ceilMat.side).toBe(BackSide);
+    expect(ceilMat.uniforms.uCausticStrength.value).toBeCloseTo(0.28, 5);
+    expect(ceilMat.fragmentShader).toContain('uCausticStrength');
     expect(ceilMat.fragmentShader).toContain('uOpacity');
     expect(ceilMat.fragmentShader).toContain('#include <tonemapping_fragment>');
     expect(ceilMat.fragmentShader).toContain('#include <colorspace_fragment>');
@@ -1412,6 +1432,7 @@ describe('underwater finale module and backdrop loader', () => {
       edgeMaskColor: '#040e17',
       cyanColor: '#3cc8e0',
       violetColor: '#7a5ce0',
+      raysColor: '#b6e8f0',
       shimmerOpacity: 0.42,
       raysOpacity: 0.36,
       cyanIntensity: 28,
@@ -1423,6 +1444,9 @@ describe('underwater finale module and backdrop loader', () => {
     expect(mobileFinale.cyanRimLight.intensity).toBe(0);
     expect(mobileFinale.violetRimLight.intensity).toBe(0);
     expect(mobileFinale.group.visible).toBe(false);
+    expect((mobileFinale.sunRaysMesh.material as ShaderMaterial).uniforms.uColor.value.getHexString()).toBe(
+      'b6e8f0',
+    );
 
     for (const [w, h] of [
       [375, 812],
@@ -1438,6 +1462,9 @@ describe('underwater finale module and backdrop loader', () => {
       const fw = fh * (w / h);
       expect(mobileFinale.backdropMesh.scale.x).toBeGreaterThanOrEqual(fw * 1.18 - 1e-4);
       expect(mobileFinale.backdropMesh.scale.y).toBeGreaterThanOrEqual(fh * 1.18 - 1e-4);
+      if (w === 768 && h === 1024) {
+        expect(mobileFinale.backdropMesh.scale.x).toBeGreaterThanOrEqual(fw * 1.22);
+      }
     }
 
     // Activate finale
@@ -1461,6 +1488,7 @@ describe('underwater finale module and backdrop loader', () => {
       edgeMaskColor: '#040e17',
       cyanColor: '#3cc8e0',
       violetColor: '#7a5ce0',
+      raysColor: '#b6e8f0',
       shimmerOpacity: 0.42,
       raysOpacity: 0.36,
       cyanIntensity: 28,
@@ -1565,6 +1593,7 @@ describe('desktop-only EffectComposer post-processing', () => {
     expect(post.gradePass.uniforms.uFilmGrainIntensity.value).toBeCloseTo(0.07, 5);
     expect(post.gradePass.uniforms.uSaturationBoost.value).toBeCloseTo(1.08, 5);
     expect(CoastalGradeShader.fragmentShader).toContain('gl_FragColor = vec4(graded, baseAlpha);');
+    expect(CoastalGradeShader.fragmentShader).toContain('grainMask * baseAlpha');
 
     const composerRenderSpy = vi.spyOn(post.composer, 'render').mockImplementation(() => {});
     const composerSizeSpy = vi.spyOn(post.composer, 'setSize');
@@ -1693,5 +1722,200 @@ describe('adaptive resolution scaling and 30 fps runtime safety net', () => {
     capturedFallback?.();
     expect(destroySpy).toHaveBeenCalledTimes(1);
     expect(document.documentElement.dataset.sceneState).toBe('fallback');
+  });
+
+  it('keeps plateGroup and fishRig world positions invariant to mouse tilt at p = 1.0 and ignores touch pointerType', async () => {
+    mockReducedMotion(false, true);
+    mockSceneLayoutRects(1280, 800);
+
+    // Position #catch at top = 80 so computeStoryTarget() evaluates to p = 1.0 (settled on plate)
+    const catchEl = document.querySelector<HTMLElement>('#catch')!;
+    vi.spyOn(catchEl, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 80,
+      right: 1280,
+      bottom: 680,
+      width: 1280,
+      height: 600,
+      x: 0,
+      y: 80,
+      toJSON: () => ({}),
+    });
+
+    const fishAsset = createFakeRiggedFishGltf();
+    const plateAsset = createFakeGltf(false);
+    mocks.loadAsyncImpl = async (url) =>
+      url === '/models/sea-bream-rigged.glb' ? fishAsset.gltf : plateAsset.gltf;
+
+    const controller = await mountCoastalScene(document, window);
+    expect(controller).not.toBeNull();
+
+    const renderer = mocks.instances[0];
+    const loopFn = renderer.setAnimationLoop.mock.calls[0][0] as () => void;
+
+    // Baseline untilted frame at Catch of the Day
+    loopFn();
+    const cam = renderer.render.mock.calls.find(
+      (args): args is [unknown, PerspectiveCamera] => args[1] instanceof PerspectiveCamera,
+    )?.[1];
+    expect(cam).toBeInstanceOf(PerspectiveCamera);
+
+    const fishRig = fishAsset.skMesh.parent?.parent?.parent as Group;
+    const plateGroup = plateAsset.gltf.scene.parent?.parent as Group;
+    const baselinePlatePos = plateGroup.position.clone();
+    const baselineFishPos = fishRig.position.clone();
+    const baselineCamRotX = cam!.rotation.x;
+    const baselineCamRotY = cam!.rotation.y;
+    expect(baselineCamRotY).toBeCloseTo(0, 6);
+
+    // 1. Touch pointermove on hybrid fine-pointer device must keep 0 deg camera tilt
+    const touchMove = new Event('pointermove') as PointerEvent;
+    Object.defineProperties(touchMove, {
+      pointerType: { value: 'touch' },
+      clientX: { value: 1280 },
+      clientY: { value: 0 },
+    });
+    window.dispatchEvent(touchMove);
+    for (let i = 0; i < 6; i++) {
+      loopFn();
+    }
+    expect(cam!.rotation.x).toBeCloseTo(baselineCamRotX, 6);
+    expect(cam!.rotation.y).toBeCloseTo(0, 6);
+    expect(plateGroup.position.x).toBeCloseTo(baselinePlatePos.x, 5);
+    expect(fishRig.position.x).toBeCloseTo(baselineFishPos.x, 5);
+
+    // 2. Mouse pointermove tilts camera <= 3 deg while plateGroup and fishRig stay stationary
+    const mouseMove = new Event('pointermove') as PointerEvent;
+    Object.defineProperties(mouseMove, {
+      pointerType: { value: 'mouse' },
+      clientX: { value: 1280 },
+      clientY: { value: 0 },
+    });
+    window.dispatchEvent(mouseMove);
+    for (let i = 0; i < 6; i++) {
+      loopFn();
+    }
+    const maxTiltRad = MathUtils.degToRad(3);
+    expect(Math.abs(cam!.rotation.y)).toBeGreaterThan(0.005);
+    expect(Math.abs(cam!.rotation.y)).toBeLessThanOrEqual(maxTiltRad + 1e-5);
+    expect(plateGroup.position.x).toBeCloseTo(baselinePlatePos.x, 5);
+    expect(plateGroup.position.y).toBeCloseTo(baselinePlatePos.y, 5);
+    expect(plateGroup.position.z).toBeCloseTo(baselinePlatePos.z, 5);
+    expect(fishRig.position.x).toBeCloseTo(baselineFishPos.x, 5);
+    expect(fishRig.position.y).toBeCloseTo(baselineFishPos.y, 5);
+    expect(fishRig.position.z).toBeCloseTo(baselineFishPos.z, 5);
+
+    controller?.destroy();
+  });
+
+  it('disposes unattached GLTF skeletons, textures, and ImageBitmap on partial load failure, post-load abort, and mid-setup error', async () => {
+    // 1. Partial load failure: rigged fish & backdrop resolve (allocating ImageBitmap), then plate GLB rejects
+    mockSceneLayoutRects(1280, 800);
+    const partialFish = createFakeRiggedFishGltf();
+    const { closeSpy: partialCloseSpy } = installMockBackdropFetch(false);
+    let resolveBackdropCreated!: () => void;
+    const backdropCreated = new Promise<void>((resolve) => {
+      resolveBackdropCreated = resolve;
+    });
+    const origCreateBitmap = (
+      globalThis as unknown as { createImageBitmap?: () => Promise<unknown> }
+    ).createImageBitmap!;
+    (globalThis as { createImageBitmap?: unknown }).createImageBitmap = vi.fn(async () => {
+      const bm = await origCreateBitmap();
+      resolveBackdropCreated();
+      return bm;
+    });
+    mocks.loadAsyncImpl = async (url) => {
+      if (url === '/models/sea-bream-rigged.glb') {
+        return partialFish.gltf;
+      }
+      await backdropCreated;
+      throw new Error('404 plate');
+    };
+    const partialRes = await mountCoastalScene(document, window);
+    expect(partialRes).toBeNull();
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+    expect(partialFish.spies.skeletonDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(partialFish.spies.geomDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(partialFish.spies.texDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(partialCloseSpy).toHaveBeenCalledTimes(1);
+
+    // 2. Post-load abort right after assets resolve (including allocated ImageBitmap)
+    document.body.innerHTML = renderPageHtml(site, menu);
+    mockSceneLayoutRects(1280, 800);
+    const abortFish = createFakeRiggedFishGltf();
+    const abortPlate = createFakeGltf(false);
+    const { closeSpy: abortCloseSpy } = installMockBackdropFetch(false);
+    let resolveAbortBackdrop!: () => void;
+    const abortBackdropCreated = new Promise<void>((resolve) => {
+      resolveAbortBackdrop = resolve;
+    });
+    const origAbortBitmap = (
+      globalThis as unknown as { createImageBitmap?: () => Promise<unknown> }
+    ).createImageBitmap!;
+    (globalThis as { createImageBitmap?: unknown }).createImageBitmap = vi.fn(async () => {
+      const bm = await origAbortBitmap();
+      resolveAbortBackdrop();
+      return bm;
+    });
+    const ac = new AbortController();
+    mocks.loadAsyncImpl = async (url) => {
+      if (url === '/models/sea-bream-rigged.glb') {
+        return abortFish.gltf;
+      }
+      await abortBackdropCreated;
+      ac.abort();
+      return abortPlate.gltf;
+    };
+    const abortedRes = await mountCoastalScene(document, window, ac.signal);
+    expect(abortedRes).toBeNull();
+    expect(abortFish.spies.skeletonDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(abortPlate.spies.geomDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(abortCloseSpy).toHaveBeenCalledTimes(1);
+
+    // 3. Mid-setup error (compileAsync rejects after fish/plate/finale created)
+    document.body.innerHTML = renderPageHtml(site, menu);
+    mockSceneLayoutRects(1280, 800);
+    const setupFish = createFakeRiggedFishGltf();
+    const setupPlate = createFakeGltf(false);
+    const { closeSpy: setupCloseSpy } = installMockBackdropFetch(false);
+    mocks.loadAsyncImpl = async (url) =>
+      url === '/models/sea-bream-rigged.glb' ? setupFish.gltf : setupPlate.gltf;
+    const origCompile = mocks.instances;
+    const compileFailCtrl = mountCoastalScene(document, window);
+    // Reject compileAsync on the newly pushed renderer instance
+    await vi.waitFor(() => expect(origCompile.length).toBeGreaterThan(2));
+    origCompile[origCompile.length - 1].compileAsync.mockRejectedValueOnce(new Error('Shader compile failed'));
+    const setupRes = await compileFailCtrl;
+    expect(setupRes).toBeNull();
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+    expect(setupFish.spies.skeletonDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(setupCloseSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('activates the 30 fps / 3 s runtime safety net by default on / when frames stay slow', async () => {
+    mockSceneLayoutRects(390, 844);
+    mocks.loadAsyncImpl = async (url) =>
+      url === '/models/sea-bream-rigged.glb'
+        ? createFakeRiggedFishGltf().gltf
+        : createFakeGltf(false).gltf;
+
+    const fallbackSpy = vi.fn();
+    const controller = await mountCoastalScene(document, window, undefined, fallbackSpy);
+    expect(controller).not.toBeNull();
+
+    const renderer = mocks.instances[0];
+    const loopFn = renderer.setAnimationLoop.mock.calls[0][0] as () => void;
+
+    // Warm up + step down from 1.0 -> 0.85 -> 0.75 at 20 fps (0.05s), then sustain < 30 fps for > 3s
+    mocks.timerGetDelta.mockReturnValue(0.05);
+    for (let i = 0; i < 200; i++) {
+      if (fallbackSpy.mock.calls.length > 0) {
+        break;
+      }
+      loopFn();
+    }
+    expect(fallbackSpy).toHaveBeenCalledTimes(1);
+    controller?.destroy();
   });
 });
