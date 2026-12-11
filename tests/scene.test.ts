@@ -1,6 +1,11 @@
 import { fireEvent } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  buildRenderScaleLadder,
+  computeMaxRenderScale,
+  createAdaptiveResolutionController,
+} from '../src/client/scene/adaptiveResolution';
+import {
   computeStoryScrollProgress,
   evaluate3DEligibility,
   initCoastalScene,
@@ -439,7 +444,7 @@ afterEach(() => {
 });
 
 describe('3D scene eligibility, scroll math, and deferred loader', () => {
-  it('selects static fallback across all five fallback gates and never invokes loadScene', () => {
+  it('selects static fallback across the 4 gates while keeping 4-core/2-core phones eligible (Board Override)', () => {
     const loadScene = vi.fn(async () => ({
       mountCoastalScene: vi.fn(async () => ({ destroy: vi.fn() })),
     }));
@@ -476,9 +481,9 @@ describe('3D scene eligibility, scroll math, and deferred loader', () => {
 
     for (const cores of [4, 2]) {
       mockNavigatorCapabilities({ saveData: false, deviceMemory: 8, hardwareConcurrency: cores });
+      mockProbeCanvas('webgl2');
       expect(evaluate3DEligibility(window, window.navigator, document)).toEqual({
-        eligible: false,
-        reason: 'low-cores',
+        eligible: true,
       });
     }
 
@@ -1426,5 +1431,106 @@ describe('desktop-only EffectComposer post-processing', () => {
     expect(gradeDispose).toHaveBeenCalledTimes(1);
     expect(outputDispose).toHaveBeenCalledTimes(1);
     expect(composerDispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('adaptive resolution scaling and 30 fps runtime safety net', () => {
+  it('caps DPR at 1.5 mobile / 2.0 desktop, steps down below 50 fps to 0.75 floor, and triggers safety net after 3s < 30 fps', () => {
+    expect(computeMaxRenderScale(3, 390)).toBe(1.5);
+    expect(computeMaxRenderScale(3, 1280)).toBe(2.0);
+    expect(buildRenderScaleLadder(2.0)).toEqual([2, 1.5, 1.25, 1, 0.85, 0.75]);
+    expect(buildRenderScaleLadder(1.5)).toEqual([1.5, 1.25, 1, 0.85, 0.75]);
+
+    const scaleChanges: number[] = [];
+    const fallbackSpy = vi.fn();
+    const ctrl = createAdaptiveResolutionController({
+      rawDpr: 3,
+      viewportWidth: 390,
+      onScaleChange: (s) => scaleChanges.push(s),
+      onPerformanceFallback: fallbackSpy,
+    });
+
+    expect(ctrl.getScale()).toBe(1.5);
+    expect(ctrl.getMaxScale()).toBe(1.5);
+
+    // First warm-up frame is ignored
+    ctrl.recordFrame(0.5);
+    expect(scaleChanges).toEqual([]);
+
+    // Feed 40 fps frames (25ms each) with cooldown windows to step all the way down to 0.75
+    for (let step = 0; step < 5; step++) {
+      for (let f = 0; f < 42; f++) {
+        ctrl.recordFrame(0.025);
+      }
+      // Advance 1.6s of fast frames to clear cooldown
+      for (let f = 0; f < 100; f++) {
+        ctrl.recordFrame(0.016);
+      }
+    }
+    expect(scaleChanges).toEqual([1.25, 1, 0.85, 0.75]);
+    expect(ctrl.getScale()).toBe(0.75);
+    expect(fallbackSpy).not.toHaveBeenCalled();
+
+    // Pause/resume resets active sampling window without false trigger
+    ctrl.recordFrame(0.05);
+    ctrl.resetWindow();
+    ctrl.recordFrame(0.5); // ignored as warm-up
+
+    // Two seconds < 30 fps (20 fps = 50ms) then recovery >= 30 fps resets safety-net timer
+    for (let w = 0; w < 2; w++) {
+      for (let f = 0; f < 21; f++) {
+        ctrl.recordFrame(0.05);
+      }
+    }
+    expect(fallbackSpy).not.toHaveBeenCalled();
+    for (let f = 0; f < 40; f++) {
+      ctrl.recordFrame(0.025); // 40 fps recovers
+    }
+    expect(fallbackSpy).not.toHaveBeenCalled();
+
+    // Sustained < 30 fps for >= 3000ms at 0.75 floor triggers fallback once
+    for (let w = 0; w < 4; w++) {
+      for (let f = 0; f < 21; f++) {
+        ctrl.recordFrame(0.05);
+      }
+    }
+    expect(fallbackSpy).toHaveBeenCalledTimes(1);
+
+    // Resize from desktop 2.0 down to mobile 1.5 clamps active scale <= 1.5
+    const desktopCtrl = createAdaptiveResolutionController({
+      rawDpr: 3,
+      viewportWidth: 1280,
+      onScaleChange: () => {},
+      onPerformanceFallback: () => {},
+    });
+    expect(desktopCtrl.getScale()).toBe(2.0);
+    desktopCtrl.updateViewport(3, 390);
+    expect(desktopCtrl.getMaxScale()).toBe(1.5);
+    expect(desktopCtrl.getScale()).toBeLessThanOrEqual(1.5);
+  });
+
+  it('wires onPerformanceFallback from initCoastalScene to clean fallback state transition', async () => {
+    vi.useFakeTimers();
+    mockProbeCanvas('webgl2');
+    Reflect.deleteProperty(window, 'requestIdleCallback');
+
+    let capturedFallback: (() => void) | undefined;
+    const destroySpy = vi.fn();
+
+    cleanupScene = initCoastalScene(document, window, async () => ({
+      mountCoastalScene: async (_doc, _win, _signal, onPerformanceFallback) => {
+        capturedFallback = onPerformanceFallback;
+        document.documentElement.dataset.sceneState = 'active';
+        return { destroy: destroySpy };
+      },
+    }));
+
+    vi.advanceTimersByTime(1500);
+    await vi.waitFor(() => expect(document.documentElement.dataset.sceneState).toBe('active'));
+    expect(typeof capturedFallback).toBe('function');
+
+    capturedFallback?.();
+    expect(destroySpy).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
   });
 });
