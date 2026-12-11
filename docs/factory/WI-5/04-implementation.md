@@ -44,14 +44,14 @@ All 12 tasks from `docs/factory/WI-5/03-plan.md` were implemented in order on br
 | Baked `Swim` `AnimationClip` | `1.4 s` (`1400 ms`), `43` keyframes (`30 fps`), seamless loop | `1.2–1.6 s` | Pass |
 | Triangle count (`sea-bream.glb` -> `sea-bream-rigged.glb`) | `7,200` -> `7,200` (`5,912` body / `1,202` fins / `86` eyes) | Preserve mesh integrity | Pass |
 | `sea-bream.glb` (v2.0.0 baseline, raw -> opt -> gz) | `10,565,412 B` -> `176,012 B` -> `166,785 B` (`162.9 KB`) | — | Baseline |
-| `sea-bream-rigged.glb` (v2.1.0, opt -> gzipped) | `214,356 B` -> `190,474 B` (`186.0 KB` gz) | `<= 300 KB` gz | Pass |
+| `sea-bream-rigged.glb` (v2.1.0, opt -> gzipped) | `213,428 B` -> `190,474 B` (`186.0 KB` gz) | `<= 300 KB` gz | Pass |
 | `ceramic-plate.glb` (reused, opt -> gzipped) | `214,568 B` -> `198,057 B` (`193.4 KB` gz) | Included in GLB total | Pass |
 | `ocean-surface.glb` runtime fetch | `0 B` (retired at runtime per ADR-3) | — | Pass |
 | **Combined runtime GLBs gzipped** | `388,531 B` (**`379.4 KB`**) | **`<= 650 KB` gz** | Pass |
 | `finale-sea-backdrop.avif` / `.webp` (`1600×1000`) | `3,263 B` (`3.2 KB`) / `7,974 B` (`7.8 KB`) | **`<= 150 KB`** | Pass |
 | Looping finale video layers | `0 B` (analytic GLSL shimmer + sun-ray shaders) | **`<= 300 KB` total** | Pass |
-| Entry JS bundle (`dist/assets/index-*.js`) | `17.01 KB` (`6.14 KB` / `6,188 B` gz; `0` Three.js/decoder/post/Reflector refs) | Zero sync Three.js (`AC20`) | Pass |
-| Deferred scene chunk (`dist/assets/coastalScene-*.js`) | `732.33 KB` (`187.95 KB` Vite gz / `186,618 B` `gzip -c`) | `<= 215.76 KB` (`+12.19 KB` vs `175.76 KB` baseline, **`<= +40 KB`**) | Pass |
+| Entry JS bundle (`dist/assets/index-*.js`) | `17.01 KB` (`6.13 KB` Vite gz / `6,130 B` `gzip -9`; `0` Three.js/decoder/post/Reflector refs) | Zero sync Three.js (`AC20`) | Pass |
+| Deferred scene chunk (`dist/assets/coastalScene-*.js`) | `734.61 KB` (`188.63 KB` Vite gz / `188,020 B` `gzip -9`) | `<= 215.76 KB` (`+12.87 KB` vs `175.76 KB` baseline, **`<= +40 KB`**) | Pass |
 | Legacy swim shader (`uSwimPhase`, `uSwimAmp`, `sea-bream-swim-v1`) | `0` occurrences in `src/` and `dist/` | `0` occurrences (`AC6`) | Pass |
 | `peachweb.io` assets, shaders, code, or copy | `0` (`peachweb` appears only in provenance negation notes) | `0` (`AC3`) | Pass |
 
@@ -75,10 +75,42 @@ npm run build
 npm run preview
 ```
 
-### Verification Results (after final edit `7b9c669`)
+### Verification Results (after final rework edits)
 - `npm run lint:design`: exited `0` (`0` errors, `0` warnings; `46` colors, `10` typography scales, `4` rounding levels, `21` spacing tokens, `37` components).
-- `npm test`: exited `0` — `5` test files passed, **`92/92` tests passed** (`tests/design.test.ts` `11`, `tests/render.test.ts` `19`, `tests/motion.test.ts` `7`, `tests/interaction.test.ts` `36`, `tests/scene.test.ts` `19`).
+- `npm test`: exited `0` — `5` test files passed, **`95/95` tests passed** (`tests/design.test.ts` `11`, `tests/render.test.ts` `19`, `tests/motion.test.ts` `7`, `tests/interaction.test.ts` `36`, `tests/scene.test.ts` `22`).
 - `npm run build`: `tsc --noEmit && vite build` exited `0`.
+- `chrome-devtools` preview smoke check (`1280×800` desktop & `390×844` mobile): verified Hero, Catch of the Day, and Visit/Footer finale rendering, `scrollWidth === innerWidth` (`1280` / `390`), `0` console errors, `0` failed requests, and `0` requests for `ocean-surface.glb`.
+
+---
+
+## Code Review Rework (Round 1) — Findings & Fixes
+
+Addressed all 5 blocking findings and all 6 non-blocking findings from `docs/factory/WI-5/05-review.md`:
+
+### Blocking Findings
+1. **Stale mouse-tilted camera & approximated `camera.position.z` in `updateProjectionBounds()` (`AC8`, `AC9`, `AC13`)**
+   - **Fix**: Added zero-allocation `evaluateStoryCamera(progress, out, cameraTokens)` in `src/client/scene/scrollTimeline.ts`. In `src/client/scene/coastalScene.ts` (`animate()`, `handleResize()`, and initial mount), the exact untilted keyframed camera pose (`camera.position.set(...)`, `camera.lookAt(0, _pose.lookAtY, 0)`, `camera.updateMatrixWorld()`) is applied **before** calling `updateProjectionBounds()`, and bounded mouse tilt (`currentTiltX` / `currentTiltY`) is added to `camera.rotation` only **after** projection and timeline evaluation.
+   - **Test**: Added regression test in `tests/scene.test.ts` verifying that `pointermove` at `p = 1.0` tilts `camera.rotation` (`<= 3°`) while `plateGroup.position` and `fishRig.position` stay stationary across frames.
+2. **Double-applied `plateTargetBlend` in `scrollTimeline.ts` (`AC7`, `AC8`)**
+   - **Fix**: Removed the duplicate `plateTargetBlend` multiplication on `plateX` (`MathUtils.lerp(posA.x, plateX, a.plateTargetBlend)`), added `plateTargetBlendY` (with `1.0` at `t = 0.68` and `0.5` at `t = 0.55` from `y = -0.34`), so `p = 0.68` evaluates to exact `(plateX * 0.7, plateY + 0.26, 0.45)` per `DESIGN.md`.
+   - **Test**: Added exact assertions at `p = 0.68` and included `0.68` in the forward/reverse scroll equality test in `tests/scene.test.ts`.
+3. **Incomplete asset / `ImageBitmap` disposal on partial load failure, post-load abort, and mid-setup error (`AC21`, `AC24`)**
+   - **Fix**: Replaced `Promise.all` with `Promise.allSettled` + sibling `internalAbort?.abort()` on rejection, tracked `unattachedFishScene`, `unattachedPlateScene`, and `unattachedBackdropTexture` until ownership transfers to `fishRig` / `plateGroup` / `underwaterFinale`, and added `disposeTextureWithImage()` (`ImageBitmap.close()` + `dispose()`) and `disposeSubtreeWithSkeletons()` invoked from `destroy()` and failure/abort paths.
+   - **Test**: Added regression tests in `tests/scene.test.ts` covering partial load failure (plate GLB rejects after `ImageBitmap` creation), post-load `AbortController` abort, and `compileAsync` setup failure, asserting `Skeleton.dispose()`, geometry/texture disposal, and `ImageBitmap.close()` all run once.
+4. **Hardcoded `#b6e8f0` and unused `SceneTokens` (`causticStrength`, `cameraFinaleZ`) (`DESIGN.md`, `AC7`)**
+   - **Fix**: Added `raysColor` to `UnderwaterFinaleOptions` (`tokens.seaCaustic`), added `causticStrength` (`uCausticStrength`) to `MirrorWaterOptions` (`tokens.causticStrength`), and wired `TimelineCameraTokens` (`tokens.cameraHeroZ`, `tokens.cameraCatchZ`, `tokens.cameraFinaleZ`, `tokens.cameraY`) into `evaluateStoryCamera`, `evaluateStoryTimeline`, and `evaluateFinaleTimeline`.
+   - **Test**: Added assertions in `tests/scene.test.ts` verifying `uColor` on `sunRaysMesh`, `uCausticStrength` on `ceilingMesh`, and custom `TimelineCameraTokens` propagation across story and finale timelines.
+5. **Missing `event.pointerType === 'touch'` guard in `onPointerMove` (`AC13`)**
+   - **Fix**: Guarded `onPointerMove` in `src/client/scene/coastalScene.ts` so `event.pointerType === 'touch'` resets `pointerNormX = 0` / `pointerNormY = 0` and returns early, keeping `0°` camera tilt on hybrid touch/fine-pointer devices.
+   - **Test**: Added regression test in `tests/scene.test.ts` dispatching a `pointermove` with `pointerType: 'touch'` on `1280×800` fine-pointer desktop and asserting `0°` camera tilt.
+
+### Non-blocking Findings
+6. **Finale backdrop overscan at `768×1024` under `±3°` tilt**: Replaced static `1.18` overscan in `src/client/scene/underwaterFinale.ts` with dynamic horizontal/vertical tilt-aware overscan (`Math.max(1.18, Math.tan(halfFov + 3°) / Math.tan(halfFov) + 0.04)`), verified `>= 1.22×` width at `768×1024` in `tests/scene.test.ts`.
+7. **Premultiplied-alpha grain scaling in `postProcessing.ts`**: Multiplied film grain by `baseAlpha` (`grain * uFilmGrainIntensity * grainMask * baseAlpha`) in `CoastalGradeShader` and verified in `tests/scene.test.ts`.
+8. **Low-FPS `rawDelta` clamping before `adaptiveResolution.recordFrame`**: Captured `rawDelta = timer.getDelta()` before clamping `delta` to `0.1 s` and passed `Math.min(rawDelta, 1.0)` to `adaptiveResolution.recordFrame(...)`.
+9. **Duplicate `#menu` rule block in `src/styles/main.css`**: Removed the redundant `#menu` rule inside `@media (min-width: 48rem)` and fixed `.menu-grid` indentation.
+10. **Raw file-size doc discrepancy**: Corrected `sea-bream-rigged.glb` raw size to `213,428 B` (`427,996 B` combined raw) in `public/models/README.md` and `docs/factory/WI-5/04-implementation.md`.
+11. **Undocumented `?sceneSafetyNet=off` flag**: Documented `?sceneSafetyNet=off` as an opt-in diagnostic flag in `README.md` (noting `/` always enables the `30 fps / 3 s` safety net by default) and added a test in `tests/scene.test.ts` verifying the default safety net triggers on sustained `20 fps` frames.
 
 ---
 

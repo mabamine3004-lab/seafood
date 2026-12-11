@@ -18,7 +18,7 @@ All 3D models in `public/models/` were generated with **Meshy** (`meshy-7.1` geo
 - **Before vs. After Rigging Stats**:
   - **Triangles**: `7,200` (`sea-bream.glb`) -> `7,200` (`sea-bream-rigged.glb`)
   - **Vertices**: `5,280` (`sea-bream.glb`) -> `5,527` (`sea-bream-rigged.glb`, quantized shared accessors)
-  - **File size**: `10,565,412 B` raw Meshy export -> `176,012 B` (`166,785 B` / `162.9 KB` gzipped) unrigged `sea-bream.glb` -> `214,356 B` (`190,474 B` / `186.0 KB` gzipped) rigged `sea-bream-rigged.glb` (budget `<= 300 KB` gzipped).
+  - **File size**: `10,565,412 B` raw Meshy export -> `176,012 B` (`166,785 B` / `162.9 KB` gzipped) unrigged `sea-bream.glb` -> `213,428 B` (`190,474 B` / `186.0 KB` gzipped) rigged `sea-bream-rigged.glb` (budget `<= 300 KB` gzipped).
 
 ### 2. `sea-bream.glb` — Unrigged European Sea Bream (Source Model)
 
@@ -53,9 +53,9 @@ All 3D models in `public/models/` were generated with **Meshy** (`meshy-7.1` geo
 
 | Runtime Asset | Triangles | Bones / Clip | Optimised GLB | Gzipped GLB | Budget |
 |---|---:|---|---:|---:|---|
-| `sea-bream-rigged.glb` | `7,200` | `15` bones (`12` spine + `3` fin) / `1.4 s` `Swim` | `214,356 B` | `190,474 B` (`186.0 KB`) | `<= 300 KB` |
+| `sea-bream-rigged.glb` | `7,200` | `15` bones (`12` spine + `3` fin) / `1.4 s` `Swim` | `213,428 B` | `190,474 B` (`186.0 KB`) | `<= 300 KB` |
 | `ceramic-plate.glb` | `7,548` | Static | `214,568 B` | `198,057 B` (`193.4 KB`) | — |
-| **Total fetched GLBs** | **`14,748`** | — | **`428,924 B`** | **`388,531 B` (`379.4 KB`)** | **`<= 650 KB`** |
+| **Total fetched GLBs** | **`14,748`** | — | **`427,996 B`** | **`388,531 B` (`379.4 KB`)** | **`<= 650 KB`** |
 
 ## Underwater Finale Backdrop (`public/images/`)
 
