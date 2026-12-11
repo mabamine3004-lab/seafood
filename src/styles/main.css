@@ -340,9 +340,10 @@ section[id] {
 .hero-image {
   position: absolute;
   inset: 0;
+  inset-block-start: var(--border-thin);
   z-index: 0;
   inline-size: 100%;
-  block-size: 100%;
+  block-size: calc(100% - var(--border-thin));
   aspect-ratio: auto;
   object-fit: cover;
 }
@@ -898,12 +899,10 @@ section[id] {
 
 @keyframes hero-enter {
   from {
-    opacity: 0;
     transform: translate3d(0, var(--motion-hero-entrance-distance), 0);
   }
 
   to {
-    opacity: 1;
     transform: none;
   }
 }

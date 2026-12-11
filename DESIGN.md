@@ -353,7 +353,7 @@ Restrained **architectural crispness**:
 
 Every CSS transition and keyframe uses **compositor-safe `transform` and `opacity` only**. Every timing, camera, lighting, material, and trajectory parameter is tokenized in `motion` and mirrored to CSS custom properties in `src/styles/tokens.css`.
 
-- **Deferred 3D Loading & Preserved LCP**: Static hero poster renders immediately at `opacity: 1`. Dynamic `import()` for Three.js and Meshy GLB models waits until either `requestIdleCallback` (with `1500ms` fallback timeout) fires or the visitor begins scrolling, and aborts cleanly after `20000ms` if stalled.
+- **Deferred 3D Loading & Preserved LCP**: Static hero poster renders immediately at `opacity: 1` (with a `1px` top inset so the poster remains eligible for browser LCP selection behind the header scrim), and hero typography enters via compositor-only `transform` without starting at `opacity: 0`. Dynamic `import()` for Three.js and Meshy GLB models waits until both `window` `load` and hero entrance settlement complete (with a `1500ms` post-load fallback timeout) or the visitor begins scrolling, and aborts cleanly after `20000ms` if stalled.
 - **3D Camera, Lighting, & Material Rig**:
   - Perspective camera (`fov: 38°`, `near: 0.1`, `far: 45`, `y: 0.15`, dolly `z: 6.2 → 5.0` from hero ocean to plated closeup), `ACESFilmicToneMapping` (`exposure: 1.08`), `SRGBColorSpace`, `dpr` capped at `2`.
   - Procedural `RoomEnvironment` PMREM (`scene.environmentIntensity: 0.72`) plus 3-light coastal rig: `HemisphereLight` (`#8BB8D4` / `#0B1F30`, `0.9`), warm key `DirectionalLight` (`#FFF1DC`, `2.6`, single `1024×1024` `PCFShadowMap` at `0.65` shadow intensity), and coastal rim `DirectionalLight` (`#52A6B8`, `1.4`).

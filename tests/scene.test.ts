@@ -403,6 +403,7 @@ afterEach(() => {
     });
   }
   vi.useRealTimers();
+  Reflect.deleteProperty(document, 'readyState');
   vi.restoreAllMocks();
 });
 
@@ -475,24 +476,19 @@ describe('3D scene eligibility, scroll math, and deferred loader', () => {
     expect(loadScene).not.toHaveBeenCalled();
   });
 
-  it('defers dynamic scene loading until idle callback, setTimeout fallback, or first scroll (at most once)', async () => {
+  it('defers dynamic scene loading until window load AND hero settlement (never requestIdleCallback), post-load fallback timeout, or first scroll', async () => {
     vi.useFakeTimers();
     mockProbeCanvas('webgl2');
 
-    const idleQueue: IdleRequestCallback[] = [];
-    const cancelIdle = vi.fn();
+    const idleSpy = vi.fn(() => 42);
     Object.defineProperty(window, 'requestIdleCallback', {
       configurable: true,
       writable: true,
-      value: vi.fn((cb: IdleRequestCallback) => {
-        idleQueue.push(cb);
-        return 42;
-      }),
+      value: idleSpy,
     });
-    Object.defineProperty(window, 'cancelIdleCallback', {
+    Object.defineProperty(document, 'readyState', {
       configurable: true,
-      writable: true,
-      value: cancelIdle,
+      value: 'interactive',
     });
 
     const mountSpy = vi.fn(async () => {
@@ -503,29 +499,86 @@ describe('3D scene eligibility, scroll math, and deferred loader', () => {
 
     cleanupScene = initCoastalScene(document, window, loadScene);
     expect(document.documentElement.dataset.sceneState).toBe('loading');
+    expect(idleSpy).not.toHaveBeenCalled();
     expect(loadScene).not.toHaveBeenCalled();
 
-    idleQueue[0]({ didTimeout: false, timeRemaining: () => 50 });
+    // 1. Even after 5s and hero settlement before window.load, scene does not load early
+    vi.advanceTimersByTime(5000);
+    const heroActions = document.querySelector<HTMLElement>('.hero-actions')!;
+    const heroEnterEnd = new Event('animationend', { bubbles: true }) as AnimationEvent;
+    Object.defineProperty(heroEnterEnd, 'animationName', { value: 'hero-enter' });
+    heroActions.dispatchEvent(heroEnterEnd);
+    expect(loadScene).not.toHaveBeenCalled();
+
+    // 2. Firing window load after hero settlement triggers after one paint frame (rAF + setTimeout 0)
+    fireEvent(window, new Event('load'));
+    expect(loadScene).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(20);
     await vi.waitFor(() => expect(mountSpy).toHaveBeenCalledTimes(1));
     fireEvent.scroll(window);
     expect(loadScene).toHaveBeenCalledTimes(1);
     cleanupScene();
 
-    const triggerSpy = vi.fn();
-    const cancelDeferred = scheduleDeferredSceneLoad(window, triggerSpy, 1500);
-    expect(triggerSpy).not.toHaveBeenCalled();
-    fireEvent.scroll(window);
-    expect(triggerSpy).toHaveBeenCalledTimes(1);
-    expect(cancelIdle).toHaveBeenCalledWith(42);
-    cancelDeferred();
+    // 3. When window.load completes before hero settles, wait for settlement or 1500ms fallback
+    document.body.innerHTML = renderPageHtml(site, menu);
+    Object.defineProperty(document, 'readyState', {
+      configurable: true,
+      value: 'interactive',
+    });
+    const loadBeforeSettleSpy = vi.fn();
+    const cancelLoadBeforeSettle = scheduleDeferredSceneLoad(window, loadBeforeSettleSpy, 1500, document);
+    fireEvent(window, new Event('load'));
+    vi.advanceTimersByTime(50);
+    expect(loadBeforeSettleSpy).not.toHaveBeenCalled();
+    document.querySelector('#home')!.dispatchEvent(new Event('coastal:hero-settled'));
+    vi.advanceTimersByTime(20);
+    expect(loadBeforeSettleSpy).toHaveBeenCalledTimes(1);
+    expect(idleSpy).not.toHaveBeenCalled();
+    cancelLoadBeforeSettle();
 
-    Reflect.deleteProperty(window, 'requestIdleCallback');
+    // 4. Post-load fallback timeout fires at 1500ms when animations never emit animationend
+    document.body.innerHTML = renderPageHtml(site, menu);
+    Object.defineProperty(document, 'readyState', {
+      configurable: true,
+      value: 'complete',
+    });
     const timeoutTrigger = vi.fn();
-    scheduleDeferredSceneLoad(window, timeoutTrigger, 1500);
+    const cancelTimeout = scheduleDeferredSceneLoad(window, timeoutTrigger, 1500, document);
     vi.advanceTimersByTime(1499);
     expect(timeoutTrigger).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(timeoutTrigger).toHaveBeenCalledTimes(1);
+    cancelTimeout();
+
+    // 5. First scroll triggers immediately (at most once) and cancels pending timers
+    document.body.innerHTML = renderPageHtml(site, menu);
+    Object.defineProperty(document, 'readyState', {
+      configurable: true,
+      value: 'interactive',
+    });
+    const scrollTrigger = vi.fn();
+    const cancelScroll = scheduleDeferredSceneLoad(window, scrollTrigger, 1500, document);
+    fireEvent.scroll(window);
+    expect(scrollTrigger).toHaveBeenCalledTimes(1);
+    fireEvent(window, new Event('load'));
+    vi.advanceTimersByTime(2000);
+    expect(scrollTrigger).toHaveBeenCalledTimes(1);
+    cancelScroll();
+
+    // 6. Cleanup before load/settlement prevents callback from firing
+    document.body.innerHTML = renderPageHtml(site, menu);
+    Object.defineProperty(document, 'readyState', {
+      configurable: true,
+      value: 'interactive',
+    });
+    const cancelledTrigger = vi.fn();
+    const cancelEarly = scheduleDeferredSceneLoad(window, cancelledTrigger, 1500, document);
+    cancelEarly();
+    fireEvent(window, new Event('load'));
+    document.querySelector('#home')!.dispatchEvent(new Event('coastal:hero-settled'));
+    vi.advanceTimersByTime(2000);
+    fireEvent.scroll(window);
+    expect(cancelledTrigger).not.toHaveBeenCalled();
   });
 
   it('maps scroll progress deterministically across [0, 1], clamps out-of-range values, and handles invalid spans', () => {

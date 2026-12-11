@@ -284,9 +284,12 @@ describe('coastal motion driver selection and About depth', () => {
     const hero = document.querySelector<HTMLElement>('#home')!;
     const cta = hero.querySelector<HTMLAnchorElement>('.hero-actions a')!;
 
+    const settledEvents = vi.fn();
+    hero.addEventListener('coastal:hero-settled', settledEvents);
     expect(hero.classList.contains('is-hero-settled')).toBe(false);
     fireEvent.focusIn(cta);
     expect(hero.classList.contains('is-hero-settled')).toBe(true);
+    expect(settledEvents).toHaveBeenCalledTimes(1);
     fireEvent.focusOut(cta);
     expect(hero.classList.contains('is-hero-settled')).toBe(true);
 

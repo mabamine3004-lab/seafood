@@ -117,6 +117,7 @@ export function initCoastalMotion(doc: Document = document, win: Window = window
     }
     heroSettled = true;
     heroSection?.classList.add('is-hero-settled');
+    heroSection?.dispatchEvent(new Event('coastal:hero-settled'));
     detachHeroSettlementListeners();
   };
 

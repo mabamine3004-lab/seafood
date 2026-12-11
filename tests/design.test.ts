@@ -63,6 +63,14 @@ describe('approved design refinements', () => {
     expect(heroRule).not.toContain('isolation: isolate');
     expect(heroRule).not.toContain('z-index:');
 
+    const heroImageRule = ruleBody('.hero-image');
+    expect(heroImageRule).toContain('inset-block-start: var(--border-thin);');
+    expect(heroImageRule).toContain('block-size: calc(100% - var(--border-thin));');
+
+    const heroEnterMatch = styles.match(/@keyframes\s+hero-enter\s*\{([\s\S]*?)\n\}/);
+    expect(heroEnterMatch).not.toBeNull();
+    expect(heroEnterMatch?.[1]).not.toContain('opacity: 0');
+
     const catchSectionRule = ruleBody('.catch-section');
     expect(catchSectionRule).not.toContain('z-index:');
     expect(catchSectionRule).not.toContain('background: var(--color-primary)');

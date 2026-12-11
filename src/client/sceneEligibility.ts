@@ -29,14 +29,6 @@ interface NavigatorWithCapabilities extends Navigator {
   };
 }
 
-interface IdleCallbackApi {
-  requestIdleCallback?: (
-    callback: IdleRequestCallback,
-    options?: IdleRequestOptions,
-  ) => number;
-  cancelIdleCallback?: (handle: number) => void;
-}
-
 const DEFAULT_IDLE_TIMEOUT_MS = 1500;
 
 /** Parses a CSS duration string (`"1500ms"`, `"1.5s"`, or unitless ms) into milliseconds. */
@@ -124,34 +116,56 @@ export function computeStoryScrollProgress(
 }
 
 /**
- * Schedules a single deferred callback triggered by whichever happens first:
- * browser idle (with fallback timeout) or the visitor's first scroll event.
+ * Schedules a single deferred callback triggered only after both the window
+ * `load` event AND hero entrance settlement complete (or after a post-load
+ * fallback timeout), or immediately upon the visitor's first scroll event.
  */
 export function scheduleDeferredSceneLoad(
   win: Window,
   onTrigger: () => void,
   idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
+  doc: Document = win.document,
 ): () => void {
   const safeTimeout =
     Number.isFinite(idleTimeoutMs) && idleTimeoutMs >= 0
       ? idleTimeoutMs
       : DEFAULT_IDLE_TIMEOUT_MS;
-  const idleWin = win as Window & IdleCallbackApi;
+  const heroSection = doc.querySelector<HTMLElement>('#home');
+  const heroActions = heroSection?.querySelector<HTMLElement>('.hero-actions') ?? null;
 
   let settled = false;
-  let idleHandle: number | null = null;
+  let pageLoaded = doc.readyState === 'complete';
+  let heroSettled = !heroSection || heroSection.classList.contains('is-hero-settled');
   let timerHandle: number | null = null;
+  let paintTimerHandle: number | null = null;
+  let rafHandle: number | null = null;
 
-  const cancel = () => {
-    if (idleHandle !== null && typeof idleWin.cancelIdleCallback === 'function') {
-      idleWin.cancelIdleCallback(idleHandle);
-    }
-    idleHandle = null;
+  const clearScheduled = () => {
     if (timerHandle !== null) {
       win.clearTimeout(timerHandle);
       timerHandle = null;
     }
-    win.removeEventListener('scroll', trigger);
+    if (paintTimerHandle !== null) {
+      win.clearTimeout(paintTimerHandle);
+      paintTimerHandle = null;
+    }
+    if (rafHandle !== null && typeof win.cancelAnimationFrame === 'function') {
+      win.cancelAnimationFrame(rafHandle);
+      rafHandle = null;
+    }
+  };
+
+  const detachListeners = () => {
+    win.removeEventListener('scroll', onScroll);
+    win.removeEventListener('load', onWindowLoad);
+    heroSection?.removeEventListener('coastal:hero-settled', onHeroSettled);
+    heroSection?.removeEventListener('focusin', onHeroSettled);
+    heroActions?.removeEventListener('animationend', onHeroActionsAnimationEnd);
+  };
+
+  const cancel = () => {
+    clearScheduled();
+    detachListeners();
   };
 
   function trigger() {
@@ -163,12 +177,77 @@ export function scheduleDeferredSceneLoad(
     onTrigger();
   }
 
-  win.addEventListener('scroll', trigger, { passive: true, once: true });
+  function scheduleAfterPaint() {
+    if (settled || paintTimerHandle !== null || rafHandle !== null) {
+      return;
+    }
+    if (timerHandle !== null) {
+      win.clearTimeout(timerHandle);
+      timerHandle = null;
+    }
+    if (typeof win.requestAnimationFrame === 'function') {
+      rafHandle = win.requestAnimationFrame(() => {
+        rafHandle = null;
+        if (!settled) {
+          paintTimerHandle = win.setTimeout(trigger, 0);
+        }
+      });
+    } else {
+      paintTimerHandle = win.setTimeout(trigger, 0);
+    }
+  }
 
-  if (typeof idleWin.requestIdleCallback === 'function') {
-    idleHandle = idleWin.requestIdleCallback(trigger, { timeout: safeTimeout });
+  function evaluateGate() {
+    if (settled || !pageLoaded) {
+      return;
+    }
+    if (heroSettled) {
+      scheduleAfterPaint();
+      return;
+    }
+    if (timerHandle === null) {
+      timerHandle = win.setTimeout(trigger, safeTimeout);
+    }
+  }
+
+  function onScroll() {
+    trigger();
+  }
+
+  function onWindowLoad() {
+    pageLoaded = true;
+    evaluateGate();
+  }
+
+  function onHeroSettled() {
+    if (heroSettled) {
+      return;
+    }
+    heroSettled = true;
+    heroSection?.removeEventListener('coastal:hero-settled', onHeroSettled);
+    heroSection?.removeEventListener('focusin', onHeroSettled);
+    heroActions?.removeEventListener('animationend', onHeroActionsAnimationEnd);
+    evaluateGate();
+  }
+
+  function onHeroActionsAnimationEnd(event: AnimationEvent) {
+    if (event.target === heroActions && (!event.animationName || event.animationName === 'hero-enter')) {
+      onHeroSettled();
+    }
+  }
+
+  win.addEventListener('scroll', onScroll, { passive: true, once: true });
+
+  if (!heroSettled) {
+    heroSection?.addEventListener('coastal:hero-settled', onHeroSettled, { once: true });
+    heroSection?.addEventListener('focusin', onHeroSettled, { once: true });
+    heroActions?.addEventListener('animationend', onHeroActionsAnimationEnd);
+  }
+
+  if (!pageLoaded) {
+    win.addEventListener('load', onWindowLoad, { once: true });
   } else {
-    timerHandle = win.setTimeout(trigger, safeTimeout);
+    evaluateGate();
   }
 
   return () => {
@@ -276,6 +355,7 @@ export function initCoastalScene(
       void startMount();
     },
     idleTimeoutMs,
+    doc,
   );
 
   return () => {
