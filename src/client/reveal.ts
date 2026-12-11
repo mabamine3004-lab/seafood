@@ -52,19 +52,39 @@ export function initReveal(doc: Document = document, win: Window = window): () =
     (entries) => {
       for (const entry of entries) {
         if (entry.isIntersecting) {
-          entry.target.classList.add('is-revealed');
-          observer.unobserve(entry.target);
+          revealElement(entry.target);
         }
       }
     },
     { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
   );
 
+  function revealElement(element: Element): void {
+    element.classList.add('is-revealed');
+    observer.unobserve(element);
+  }
+
+  const onFocusIn = (event: FocusEvent) => {
+    const target = event.target as Element | null;
+    const revealTarget = typeof target?.closest === 'function' ? target.closest('.reveal') : null;
+    if (revealTarget && !revealTarget.classList.contains('is-revealed')) {
+      revealElement(revealTarget);
+    }
+  };
+
   doc.documentElement.classList.add('reveal-ready');
   elements.forEach((element) => observer.observe(element));
+  doc.addEventListener('focusin', onFocusIn);
+
+  const activeElement = doc.activeElement as Element | null;
+  const activeReveal = typeof activeElement?.closest === 'function' ? activeElement.closest('.reveal') : null;
+  if (activeReveal && !activeReveal.classList.contains('is-revealed')) {
+    revealElement(activeReveal);
+  }
 
   const onMotionChange = (event: MediaQueryListEvent) => {
     if (event.matches) {
+      doc.removeEventListener('focusin', onFocusIn);
       observer.disconnect();
       revealAll();
     }
@@ -73,6 +93,7 @@ export function initReveal(doc: Document = document, win: Window = window): () =
   motionPreference.addEventListener?.('change', onMotionChange);
 
   return () => {
+    doc.removeEventListener('focusin', onFocusIn);
     observer.disconnect();
     motionPreference.removeEventListener?.('change', onMotionChange);
   };

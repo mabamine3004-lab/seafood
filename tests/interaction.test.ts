@@ -132,6 +132,7 @@ afterEach(() => {
   cleanupCallbacks.splice(0).forEach((cleanup) => cleanup());
   document.body.innerHTML = '';
   document.documentElement.classList.remove('reveal-ready');
+  document.documentElement.style.removeProperty('--motion-drawer-duration');
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -169,12 +170,28 @@ describe('navigation and reveal behavior', () => {
     expect(navigation.classList.contains('is-closing')).toBe(false);
   });
 
-  it('closes on Escape, restores focus immediately to toggle, and finishes hiding on animationend', () => {
+  it('closes on Escape, restores focus before setting aria-hidden, and finishes hiding on animationend', () => {
     const { toggle, navigation } = setupNav();
     fireEvent.click(toggle);
     navigation.querySelector('a')?.focus();
+
+    const callOrder: string[] = [];
+    const originalFocus = toggle.focus.bind(toggle);
+    vi.spyOn(toggle, 'focus').mockImplementation((options?: FocusOptions) => {
+      callOrder.push('focus-toggle');
+      originalFocus(options);
+    });
+    const originalSetAttr = navigation.setAttribute.bind(navigation);
+    vi.spyOn(navigation, 'setAttribute').mockImplementation((name: string, value: string) => {
+      if (name === 'aria-hidden' && value === 'true') {
+        callOrder.push('aria-hidden-true');
+      }
+      originalSetAttr(name, value);
+    });
+
     fireEvent.keyDown(document, { key: 'Escape' });
 
+    expect(callOrder).toEqual(['focus-toggle', 'aria-hidden-true']);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(navigation.inert).toBe(true);
     expect(navigation.getAttribute('aria-hidden')).toBe('true');
@@ -184,6 +201,22 @@ describe('navigation and reveal behavior', () => {
     const event = new Event('animationend', { bubbles: true }) as AnimationEvent;
     Object.defineProperty(event, 'animationName', { value: 'drawer-out' });
     navigation.dispatchEvent(event);
+    expect(navigation.hidden).toBe(true);
+    expect(navigation.classList.contains('is-closing')).toBe(false);
+  });
+
+  it('derives the drawer close failsafe timeout from --motion-drawer-duration plus buffer', () => {
+    vi.useFakeTimers();
+    document.documentElement.style.setProperty('--motion-drawer-duration', '400ms');
+    const { toggle, navigation } = setupNav();
+
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    vi.advanceTimersByTime(260);
+    expect(navigation.hidden).toBe(false);
+    expect(navigation.classList.contains('is-closing')).toBe(true);
+
+    vi.advanceTimersByTime(180);
     expect(navigation.hidden).toBe(true);
     expect(navigation.classList.contains('is-closing')).toBe(false);
   });
@@ -389,6 +422,51 @@ describe('navigation and reveal behavior', () => {
       reduced = false;
       media.notify('(prefers-reduced-motion: reduce)');
       expect(reveals.every((element) => element.classList.contains('is-revealed'))).toBe(true);
+    } finally {
+      Object.defineProperty(window, 'IntersectionObserver', {
+        configurable: true,
+        writable: true,
+        value: originalObserver,
+      });
+    }
+  });
+
+  it('permanently reveals an unrevealed .reveal container when focus enters it so blur never re-hides it', () => {
+    const unobserved: Element[] = [];
+    const originalObserver = window.IntersectionObserver;
+
+    class MockRevealObserver implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = '';
+      readonly thresholds = [];
+      constructor(_cb: IntersectionObserverCallback) {}
+      observe() {}
+      unobserve(target: Element) {
+        unobserved.push(target);
+      }
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+    }
+    Object.defineProperty(window, 'IntersectionObserver', {
+      configurable: true,
+      writable: true,
+      value: MockRevealObserver,
+    });
+
+    try {
+      cleanupCallbacks.push(initReveal());
+      const formReveal = document.querySelector<HTMLElement>('#reservation-form.reveal')!;
+      const nameInput = control('name');
+
+      expect(formReveal.classList.contains('is-revealed')).toBe(false);
+      fireEvent.focusIn(nameInput);
+      expect(formReveal.classList.contains('is-revealed')).toBe(true);
+      expect(unobserved).toContain(formReveal);
+
+      fireEvent.focusOut(nameInput);
+      expect(formReveal.classList.contains('is-revealed')).toBe(true);
     } finally {
       Object.defineProperty(window, 'IntersectionObserver', {
         configurable: true,

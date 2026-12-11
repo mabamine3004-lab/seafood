@@ -1,6 +1,33 @@
 const desktopQuery = '(min-width: 48rem)';
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
-const drawerCloseFailsafeMs = 260;
+const DEFAULT_DRAWER_CLOSE_FAILSAFE_MS = 260;
+const DRAWER_FAILSAFE_BUFFER_MS = 40;
+
+function parseCssDurationMs(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const match = /^([0-9]+(?:\.[0-9]+)?)(ms|s)$/i.exec(trimmed);
+  if (!match) {
+    return null;
+  }
+  const value = Number.parseFloat(match[1]);
+  if (!Number.isFinite(value) || value < 0) {
+    return null;
+  }
+  return match[2].toLowerCase() === 's' ? value * 1000 : value;
+}
+
+function readDrawerCloseFailsafeMs(doc: Document, win: Window): number {
+  const styles =
+    typeof win.getComputedStyle === 'function' ? win.getComputedStyle(doc.documentElement) : null;
+  const durationMs = parseCssDurationMs(styles?.getPropertyValue('--motion-drawer-duration') ?? '');
+  if (durationMs === null) {
+    return DEFAULT_DRAWER_CLOSE_FAILSAFE_MS;
+  }
+  return Math.ceil(durationMs + DRAWER_FAILSAFE_BUFFER_MS);
+}
 
 export function initNav(doc: Document = document, win: Window = window): () => void {
   const header = doc.querySelector<HTMLElement>('#site-header');
@@ -100,10 +127,10 @@ export function initNav(doc: Document = document, win: Window = window): () => v
       return;
     }
 
-    setNavigationInert(true);
     if (restoreFocus) {
       toggle.focus({ preventScroll: true });
     }
+    setNavigationInert(true);
 
     if (reducedMotion.matches) {
       navigation.classList.remove('is-closing');
@@ -118,7 +145,7 @@ export function initNav(doc: Document = document, win: Window = window): () => v
       }
     };
     navigation.addEventListener('animationend', pendingAnimationEnd);
-    closeTimer = win.setTimeout(finishClose, drawerCloseFailsafeMs);
+    closeTimer = win.setTimeout(finishClose, readDrawerCloseFailsafeMs(doc, win));
   };
 
   const onToggle = () => {
