@@ -27,6 +27,7 @@ import {
   type SkinnedMesh,
   type Texture,
   type WebGLProgramParametersWithUniforms,
+  type WebGLRenderTarget,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -142,8 +143,14 @@ function readCssColor(styles: CSSStyleDeclaration | null, prop: string, fallback
     return fallback;
   }
   const raw = styles.getPropertyValue(prop).trim();
-  if (!raw || raw.startsWith('rgba(')) {
+  if (!raw) {
     return fallback;
+  }
+  const rgbaMatch = raw.match(
+    /^rgba?\(\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)(?:\s*[,/]\s*[\d.]+%?)?\s*\)$/i,
+  );
+  if (rgbaMatch) {
+    return `rgb(${rgbaMatch[1]}, ${rgbaMatch[2]}, ${rgbaMatch[3]})`;
   }
   return raw;
 }
@@ -418,9 +425,10 @@ function enhanceOceanMaterial(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vOceanPatchUv = clamp((transformed.xz - uPatchMinXZ) / max(uPatchSizeXZ, vec2(0.0001)), 0.0, 1.0);
-        float swellA = sin(transformed.x * 16.0 + uTime * 1.15) * cos(transformed.z * 12.0 - uTime * 0.85);
-        float swellB = sin((transformed.x + transformed.z) * 24.0 - uTime * 1.65);
-        transformed.y += (swellA * 0.00045 + swellB * 0.00022);`,
+        float swellA = sin(vOceanPatchUv.x * 12.566 + uTime * 1.15) * cos(vOceanPatchUv.y * 9.424 - uTime * 0.85);
+        float swellB = sin((vOceanPatchUv.x + vOceanPatchUv.y) * 18.85 - uTime * 1.65);
+        float swellScale = max(uPatchSizeXZ.x, uPatchSizeXZ.y) * 0.5;
+        transformed.y += (swellA * 0.02 + swellB * 0.009) * swellScale;`,
       )
       .replace(
         '#include <worldpos_vertex>',
@@ -442,21 +450,20 @@ function enhanceOceanMaterial(
         varying vec2 vOceanPatchUv;`,
       )
       .replace(
-        '#include <dithering_fragment>',
-        `vec3 viewDirW = normalize(cameraPosition - vOceanWorldPos);
-        float fresnelTerm = pow(1.0 - max(dot(normalize(vNormal), viewDirW), 0.0), 3.0);
+        '#include <opaque_fragment>',
+        `float fresnelTerm = pow(1.0 - max(dot(normalize(normal), normalize(vViewPosition)), 0.0), 3.0);
         float waveA = sin(vOceanWorldPos.x * 2.7 + sin(vOceanWorldPos.z * 2.1 + uTime * 1.15) + uTime * 0.9);
         float waveB = cos(vOceanWorldPos.z * 3.4 - cos(vOceanWorldPos.x * 1.8 - uTime * 0.85) - uTime * 0.7);
         float causticBand = smoothstep(0.45, 0.96, (waveA * 0.5 + waveB * 0.5) * 0.5 + 0.5);
         float edgeFadeX = smoothstep(0.0, 0.24, vOceanPatchUv.x) * smoothstep(1.0, 0.76, vOceanPatchUv.x);
         float edgeFadeZ = smoothstep(0.0, 0.28, vOceanPatchUv.y) * smoothstep(1.0, 0.72, vOceanPatchUv.y);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, uFresnelColor, fresnelTerm * uFresnelStrength);
-        gl_FragColor.rgb += uCausticColor * causticBand * uCausticStrength * 0.5;
-        gl_FragColor.a *= uWaterOpacity * edgeFadeX * edgeFadeZ;
-        #include <dithering_fragment>`,
+        outgoingLight = mix(outgoingLight, uFresnelColor, fresnelTerm * uFresnelStrength);
+        outgoingLight += uCausticColor * causticBand * uCausticStrength * 0.5;
+        diffuseColor.a *= uWaterOpacity * edgeFadeX * edgeFadeZ;
+        #include <opaque_fragment>`,
       );
   };
-  source.customProgramCacheKey = () => 'atlantic-ocean-surface-v2';
+  source.customProgramCacheKey = () => 'atlantic-ocean-surface-v3';
   source.needsUpdate = true;
   return source;
 }
@@ -468,7 +475,12 @@ function enhanceOceanMaterial(
 export async function mountCoastalScene(
   doc: Document = document,
   win: Window = window,
+  signal?: AbortSignal,
 ): Promise<CoastalSceneController | null> {
+  if (signal?.aborted) {
+    return null;
+  }
+
   const storyBand = doc.querySelector<HTMLElement>('.coastal-story-band');
   const stageEl = doc.querySelector<HTMLElement>('.coastal-canvas-stage');
   const canvasEl = doc.querySelector<HTMLCanvasElement>('.coastal-canvas');
@@ -503,14 +515,6 @@ export async function mountCoastalScene(
   renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new Scene();
-  const pmremGenerator = new PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  const envTexture = pmremGenerator.fromScene(room, 0.04).texture;
-  scene.environment = envTexture;
-  scene.environmentIntensity = tokens.envIntensity;
-  room.dispose();
-  pmremGenerator.dispose();
-
   const camera = new PerspectiveCamera(
     tokens.cameraFov,
     initialWidth / initialHeight,
@@ -520,34 +524,6 @@ export async function mountCoastalScene(
   camera.position.set(0, tokens.cameraY, tokens.cameraHeroZ);
   camera.lookAt(0, 0, 0);
 
-  const hemiLight = new HemisphereLight(
-    tokens.lightSkyFill,
-    tokens.lightSeaBounce,
-    tokens.hemiIntensity,
-  );
-  scene.add(hemiLight);
-
-  const keyLight = new DirectionalLight(tokens.lightKeyWarm, tokens.keyIntensity);
-  keyLight.position.set(3.5, 5.5, 4.5);
-  keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
-  keyLight.shadow.camera.left = -3.2;
-  keyLight.shadow.camera.right = 3.2;
-  keyLight.shadow.camera.top = 3.2;
-  keyLight.shadow.camera.bottom = -3.2;
-  keyLight.shadow.camera.near = 0.5;
-  keyLight.shadow.camera.far = 20;
-  keyLight.shadow.camera.updateProjectionMatrix();
-  keyLight.shadow.normalBias = 0.02;
-  keyLight.shadow.bias = -0.0001;
-  keyLight.shadow.intensity = tokens.shadowIntensity;
-  scene.add(keyLight);
-
-  const rimLight = new DirectionalLight(tokens.lightRimCoastal, tokens.rimIntensity);
-  rimLight.position.set(-4.0, 2.5, -3.5);
-  rimLight.castShadow = false;
-  scene.add(rimLight);
-
   const timer = new Timer();
   timer.connect(doc);
 
@@ -556,7 +532,9 @@ export async function mountCoastalScene(
   let storyInView = true;
   let mixer: AnimationMixer | null = null;
   let swimAction: AnimationAction | null = null;
+  let envRenderTarget: WebGLRenderTarget | null = null;
   let loadTimeoutId: number | null = null;
+  let abortCleanup: (() => void) | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let intersectionObserver: IntersectionObserver | null = null;
   let windowResizeAttached = false;
@@ -588,6 +566,7 @@ export async function mountCoastalScene(
   let targetProgress = 0;
   let plateWorldScale = 1.5;
   let plateNormHeight = 0.14;
+  let fishSwimAmpScale = 1;
   let stageWidth = initialWidth;
   let stageHeight = initialHeight;
 
@@ -684,7 +663,7 @@ export async function mountCoastalScene(
     oceanGroup.visible = waterFade > 0.005;
     oceanGroup.position.set(
       isWide ? 0.14 * frustumWidth : 0,
-      (isWide ? -0.1 : -0.02) * frustumHeight - (1 - waterFade) * 1.15,
+      (isWide ? -0.1 : 0.1) * frustumHeight - (1 - waterFade) * 1.15,
       -0.2,
     );
     oceanGroup.rotation.set(0.24, 0, 0);
@@ -702,10 +681,11 @@ export async function mountCoastalScene(
 
     // 3. Sea bream swims in the coastal swells -> unobstructed arc -> plated on ceramic dish
     const heroX = isWide ? 0.22 * frustumWidth : 0;
-    const heroY = isWide ? -0.04 * frustumHeight : 0.04 * frustumHeight;
+    const heroY = isWide ? -0.04 * frustumHeight : 0.18 * frustumHeight;
     _scratchHeroPos.set(heroX, heroY + Math.sin(elapsed * 1.4) * 0.04, 0.25);
 
-    const arcMidX = MathUtils.lerp(heroX, _scratchPlatePos.x, 0.5) + (isWide ? 0.12 : 0.18);
+    const arcPeakT = MathUtils.clamp(tokens.arcPeak, 0.1, 0.9);
+    const arcMidX = MathUtils.lerp(heroX, _scratchPlatePos.x, arcPeakT) + (isWide ? 0.12 : 0.18);
     const arcMidY = Math.max(heroY, _scratchPlatePos.y) + 0.34;
     _scratchArcPos.set(arcMidX, arcMidY, 0.72);
 
@@ -733,7 +713,9 @@ export async function mountCoastalScene(
     // Swim undulation tapers smoothly to 0 as the fish settles on the plate
     const swimWeight = 1 - MathUtils.smoothstep(p, 0.72, 0.94);
     swimUniforms.uSwimPhase.value = elapsed * tokens.swimFrequency * Math.PI * 2;
-    swimUniforms.uSwimAmp.value = swimAction ? 0 : tokens.swimAmplitude * swimWeight;
+    swimUniforms.uSwimAmp.value = swimAction
+      ? 0
+      : tokens.swimAmplitude * fishSwimAmpScale * swimWeight;
     if (mixer && swimAction) {
       swimAction.setEffectiveWeight(swimWeight);
       mixer.update(delta);
@@ -775,6 +757,9 @@ export async function mountCoastalScene(
     }
     destroyed = true;
 
+    abortCleanup?.();
+    abortCleanup = null;
+
     if (loadTimeoutId !== null) {
       win.clearTimeout(loadTimeoutId);
       loadTimeoutId = null;
@@ -795,7 +780,7 @@ export async function mountCoastalScene(
 
     if (mixer) {
       mixer.stopAllAction();
-      mixer.uncacheRoot(fishGroup);
+      mixer.uncacheRoot(mixer.getRoot());
       mixer = null;
       swimAction = null;
     }
@@ -803,7 +788,12 @@ export async function mountCoastalScene(
     timer.dispose();
 
     disposeObjectSubtree(scene);
-    if (scene.environment) {
+    if (envRenderTarget) {
+      envRenderTarget.texture?.dispose();
+      envRenderTarget.dispose?.();
+      envRenderTarget = null;
+      scene.environment = null;
+    } else if (scene.environment) {
       scene.environment.dispose();
       scene.environment = null;
     }
@@ -821,10 +811,67 @@ export async function mountCoastalScene(
 
   canvasEl.addEventListener('webglcontextlost', onContextLost);
 
+  let pmremGenerator: PMREMGenerator | null = null;
+  let room: RoomEnvironment | null = null;
+  try {
+    pmremGenerator = new PMREMGenerator(renderer);
+    room = new RoomEnvironment();
+    envRenderTarget = pmremGenerator.fromScene(room, 0.04);
+    scene.environment = envRenderTarget.texture;
+    scene.environmentIntensity = tokens.envIntensity;
+
+    const hemiLight = new HemisphereLight(
+      tokens.lightSkyFill,
+      tokens.lightSeaBounce,
+      tokens.hemiIntensity,
+    );
+    scene.add(hemiLight);
+
+    const keyLight = new DirectionalLight(tokens.lightKeyWarm, tokens.keyIntensity);
+    keyLight.position.set(3.5, 5.5, 4.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.left = -3.2;
+    keyLight.shadow.camera.right = 3.2;
+    keyLight.shadow.camera.top = 3.2;
+    keyLight.shadow.camera.bottom = -3.2;
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 20;
+    keyLight.shadow.camera.updateProjectionMatrix();
+    keyLight.shadow.normalBias = 0.02;
+    keyLight.shadow.bias = -0.0001;
+    keyLight.shadow.intensity = tokens.shadowIntensity;
+    scene.add(keyLight);
+
+    const rimLight = new DirectionalLight(tokens.lightRimCoastal, tokens.rimIntensity);
+    rimLight.position.set(-4.0, 2.5, -3.5);
+    rimLight.castShadow = false;
+    scene.add(rimLight);
+  } catch {
+    destroy();
+    return null;
+  } finally {
+    room?.dispose();
+    pmremGenerator?.dispose();
+  }
+
   const manager = new LoadingManager();
   loadTimeoutId = win.setTimeout(() => {
     manager.abort();
   }, tokens.loadTimeoutMs);
+
+  const onAbort = () => {
+    manager.abort();
+    destroy();
+  };
+  if (signal) {
+    if (signal.aborted) {
+      onAbort();
+      return null;
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+    abortCleanup = () => signal.removeEventListener('abort', onAbort);
+  }
 
   const loader = new GLTFLoader(manager);
   loader.setMeshoptDecoder(MeshoptDecoder);
@@ -849,91 +896,103 @@ export async function mountCoastalScene(
     }
   }
 
-  if (destroyed) {
+  if (destroyed || signal?.aborted) {
     disposeObjectSubtree(fishGltf.scene);
     disposeObjectSubtree(plateGltf.scene);
     disposeObjectSubtree(oceanGltf.scene);
+    destroy();
     return null;
   }
 
-  // Normalize & wire fish (centered vertically around its spine for natural plating)
-  const normalizedFish = normalizeModelBounds(fishGltf.scene, 1.0, true);
-  swimUniforms.uMinZ.value = normalizedFish.minZ;
-  swimUniforms.uSpanZ.value = Math.max(0.01, normalizedFish.maxZ - normalizedFish.minZ);
-  normalizedFish.pivot.traverse((child) => {
-    if ((child as Mesh).isMesh) {
-      const mesh = child as Mesh;
-      mesh.castShadow = true;
-      mesh.receiveShadow = false;
-      mesh.frustumCulled = false;
-      const stdMat = mesh.material as MeshStandardMaterial;
-      if (stdMat && (stdMat as MeshStandardMaterial).isMeshStandardMaterial) {
-        mesh.material = createFishMaterialFromStandard(stdMat, tokens, swimUniforms);
-      }
-    }
-  });
-  fishGroup.add(normalizedFish.pivot);
-
-  if (fishGltf.animations && fishGltf.animations.length > 0) {
-    mixer = new AnimationMixer(normalizedFish.pivot);
-    swimAction = mixer.clipAction(fishGltf.animations[0]);
-    swimAction.setLoop(LoopRepeat, Infinity);
-    swimAction.play();
+  try {
+    // Normalize & wire fish (centered vertically around its spine for natural plating)
+    const normalizedFish = normalizeModelBounds(fishGltf.scene, 1.0, true);
     normalizedFish.pivot.traverse((child) => {
-      if ((child as SkinnedMesh).isSkinnedMesh) {
-        child.frustumCulled = false;
+      if ((child as Mesh).isMesh) {
+        const mesh = child as Mesh;
+        mesh.castShadow = true;
+        mesh.receiveShadow = false;
+        mesh.frustumCulled = false;
+        mesh.geometry.computeBoundingBox();
+        const geomBox = mesh.geometry.boundingBox;
+        if (geomBox) {
+          const geomSpanZ = Math.max(0.0001, geomBox.max.z - geomBox.min.z);
+          swimUniforms.uMinZ.value = geomBox.min.z;
+          swimUniforms.uSpanZ.value = geomSpanZ;
+          fishSwimAmpScale = geomSpanZ / Math.max(0.0001, normalizedFish.size.z);
+          swimUniforms.uSwimAmp.value = tokens.swimAmplitude * fishSwimAmpScale;
+        }
+        const stdMat = mesh.material as MeshStandardMaterial;
+        if (stdMat && (stdMat as MeshStandardMaterial).isMeshStandardMaterial) {
+          mesh.material = createFishMaterialFromStandard(stdMat, tokens, swimUniforms);
+        }
       }
     });
-  }
+    fishGroup.add(normalizedFish.pivot);
 
-  // Normalize & wire ceramic plate
-  const normalizedPlate = normalizeModelBounds(plateGltf.scene, 1.0);
-  plateNormHeight = normalizedPlate.size.y;
-  normalizedPlate.pivot.traverse((child) => {
-    if ((child as Mesh).isMesh) {
-      const mesh = child as Mesh;
-      mesh.receiveShadow = true;
-      mesh.castShadow = false;
-      const mat = mesh.material as MeshStandardMaterial;
-      if (mat && mat.isMeshStandardMaterial) {
-        mat.roughness = tokens.plateRoughness;
-      }
+    if (fishGltf.animations && fishGltf.animations.length > 0) {
+      mixer = new AnimationMixer(normalizedFish.pivot);
+      swimAction = mixer.clipAction(fishGltf.animations[0]);
+      swimAction.setLoop(LoopRepeat, Infinity);
+      swimAction.play();
+      normalizedFish.pivot.traverse((child) => {
+        if ((child as SkinnedMesh).isSkinnedMesh) {
+          child.frustumCulled = false;
+        }
+      });
     }
-  });
-  plateGroup.add(normalizedPlate.pivot);
-  plateGroup.visible = false;
 
-  // Normalize & wire ocean surface
-  const rawOceanBox = new Box3().setFromObject(oceanGltf.scene);
-  const rawOceanSize = rawOceanBox.getSize(new Vector3());
-  oceanUniforms.uPatchMinXZ.value.set(rawOceanBox.min.x, rawOceanBox.min.z);
-  oceanUniforms.uPatchSizeXZ.value.set(
-    Math.max(0.0001, rawOceanSize.x),
-    Math.max(0.0001, rawOceanSize.z),
-  );
-  const normalizedOcean = normalizeModelBounds(oceanGltf.scene, 1.0);
-  normalizedOcean.pivot.scale.set(7.6, 2.2, 5.2);
-  normalizedOcean.pivot.traverse((child) => {
-    if ((child as Mesh).isMesh) {
-      const mesh = child as Mesh;
-      mesh.receiveShadow = true;
-      mesh.castShadow = false;
-      const mat = mesh.material as MeshStandardMaterial;
-      if (mat && mat.isMeshStandardMaterial) {
-        mesh.material = enhanceOceanMaterial(mat, tokens, oceanUniforms);
+    // Normalize & wire ceramic plate
+    const normalizedPlate = normalizeModelBounds(plateGltf.scene, 1.0);
+    plateNormHeight = normalizedPlate.size.y;
+    normalizedPlate.pivot.traverse((child) => {
+      if ((child as Mesh).isMesh) {
+        const mesh = child as Mesh;
+        mesh.receiveShadow = true;
+        mesh.castShadow = false;
+        const mat = mesh.material as MeshStandardMaterial;
+        if (mat && mat.isMeshStandardMaterial) {
+          mat.roughness = tokens.plateRoughness;
+        }
       }
-    }
-  });
-  oceanGroup.add(normalizedOcean.pivot);
+    });
+    plateGroup.add(normalizedPlate.pivot);
+    plateGroup.visible = false;
 
-  try {
+    // Normalize & wire ocean surface
+    const normalizedOcean = normalizeModelBounds(oceanGltf.scene, 1.0);
+    normalizedOcean.pivot.scale.set(7.6, 2.2, 5.2);
+    normalizedOcean.pivot.traverse((child) => {
+      if ((child as Mesh).isMesh) {
+        const mesh = child as Mesh;
+        mesh.receiveShadow = true;
+        mesh.castShadow = false;
+        mesh.frustumCulled = false;
+        mesh.geometry.computeBoundingBox();
+        const geomBox = mesh.geometry.boundingBox;
+        if (geomBox) {
+          oceanUniforms.uPatchMinXZ.value.set(geomBox.min.x, geomBox.min.z);
+          oceanUniforms.uPatchSizeXZ.value.set(
+            Math.max(0.0001, geomBox.max.x - geomBox.min.x),
+            Math.max(0.0001, geomBox.max.z - geomBox.min.z),
+          );
+        }
+        const mat = mesh.material as MeshStandardMaterial;
+        if (mat && mat.isMeshStandardMaterial) {
+          mesh.material = enhanceOceanMaterial(mat, tokens, oceanUniforms);
+        }
+      }
+    });
+    oceanGroup.add(normalizedOcean.pivot);
+
     await renderer.compileAsync(scene, camera);
   } catch {
     destroy();
     return null;
   }
 
-  if (destroyed) {
+  if (destroyed || signal?.aborted) {
+    destroy();
     return null;
   }
 

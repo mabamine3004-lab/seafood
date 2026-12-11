@@ -32,12 +32,15 @@ const mocks = vi.hoisted(() => {
     }>,
     pmremDispose: vi.fn(),
     envTextureDispose: vi.fn(),
+    envRenderTargetDispose: vi.fn(),
+    pmremFromSceneOverride: null as null | (() => never),
     roomDispose: vi.fn(),
     timerConnect: vi.fn(),
     timerUpdate: vi.fn(),
     timerGetDelta: vi.fn(() => 0.016),
     timerGetElapsed: vi.fn(() => 0.5),
     timerDispose: vi.fn(),
+    lastMixerRoot: null as unknown,
     mixerStopAllAction: vi.fn(),
     mixerUncacheRoot: vi.fn(),
     mixerUpdate: vi.fn(),
@@ -74,9 +77,15 @@ vi.mock('three', async (importOriginal) => {
   }
 
   class MockPMREMGenerator {
-    fromScene = vi.fn(() => ({
-      texture: { dispose: mocks.envTextureDispose },
-    }));
+    fromScene = vi.fn(() => {
+      if (mocks.pmremFromSceneOverride) {
+        return mocks.pmremFromSceneOverride();
+      }
+      return {
+        texture: { dispose: mocks.envTextureDispose },
+        dispose: mocks.envRenderTargetDispose,
+      };
+    });
     dispose = mocks.pmremDispose;
   }
 
@@ -93,6 +102,12 @@ vi.mock('three', async (importOriginal) => {
   }
 
   class MockAnimationMixer {
+    private root: unknown;
+    constructor(root: unknown) {
+      this.root = root;
+      mocks.lastMixerRoot = root;
+    }
+    getRoot = vi.fn(() => this.root);
     clipAction = vi.fn(() => ({
       setLoop: mocks.actionSetLoop,
       play: mocks.actionPlay,
@@ -144,16 +159,20 @@ import {
   BoxGeometry,
   Group,
   Mesh,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   PCFShadowMap,
   PerspectiveCamera,
   SRGBColorSpace,
   Texture,
   Vector3,
+  type WebGLProgramParametersWithUniforms,
+  type WebGLRenderer,
 } from 'three';
 import {
   mountCoastalScene,
   projectStageCenterToWorld,
+  readSceneTokens,
 } from '../src/client/scene/coastalScene';
 
 const site: SiteConfig = siteJson;
@@ -326,6 +345,8 @@ beforeEach(() => {
   mockNavigatorCapabilities({ deviceMemory: 8, hardwareConcurrency: 8, saveData: false });
   mocks.instances.length = 0;
   mocks.loadAsyncImpl = null;
+  mocks.lastMixerRoot = null;
+  mocks.pmremFromSceneOverride = null;
   vi.clearAllMocks();
 });
 
@@ -618,9 +639,12 @@ describe('coastal Three.js scene lifecycle, projection, pause/resume, and dispos
     controller?.destroy();
     expect(renderer.setAnimationLoop).toHaveBeenLastCalledWith(null);
     expect(mocks.mixerStopAllAction).toHaveBeenCalledTimes(1);
+    expect(mocks.lastMixerRoot).toBeInstanceOf(Group);
     expect(mocks.mixerUncacheRoot).toHaveBeenCalledTimes(1);
+    expect(mocks.mixerUncacheRoot).toHaveBeenCalledWith(mocks.lastMixerRoot);
     expect(mocks.timerDispose).toHaveBeenCalledTimes(1);
     expect(mocks.envTextureDispose).toHaveBeenCalledTimes(1);
+    expect(mocks.envRenderTargetDispose).toHaveBeenCalledTimes(1);
     expect(assets['/models/ceramic-plate.glb'].spies.geomDisposeSpy).toHaveBeenCalled();
     expect(assets['/models/ceramic-plate.glb'].spies.matDisposeSpy).toHaveBeenCalled();
     expect(assets['/models/ceramic-plate.glb'].spies.texDisposeSpy).toHaveBeenCalled();
@@ -780,6 +804,170 @@ describe('coastal Three.js scene lifecycle, projection, pause/resume, and dispos
     canvas.dispatchEvent(lostEvent);
     expect(lostEvent.defaultPrevented).toBe(true);
     expect(document.querySelector('canvas.coastal-canvas')).toBeNull();
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+  });
+
+  it('uses geometry-local bounds for quantized GLBs, consistent view-space Fresnel before opaque_fragment, and scaled swim amplitude', async () => {
+    mockSceneLayoutRects(1280, 800);
+
+    const fishGeom = new BoxGeometry(0.508, 0.891, 2.0);
+    const fishMat = new MeshStandardMaterial();
+    const fishMesh = new Mesh(fishGeom, fishMat);
+    fishMesh.scale.setScalar(0.22447);
+    const fishRoot = new Group();
+    fishRoot.add(fishMesh);
+
+    const oceanGeom = new BoxGeometry(2.0, 0.1, 2.0);
+    const oceanMat = new MeshStandardMaterial();
+    const oceanMesh = new Mesh(oceanGeom, oceanMat);
+    oceanMesh.scale.setScalar(0.01964);
+    const oceanRoot = new Group();
+    oceanRoot.add(oceanMesh);
+
+    const plateFake = createFakeGltf(false);
+
+    mocks.loadAsyncImpl = async (url) => {
+      if (url === '/models/sea-bream.glb') {
+        return { scene: fishRoot, animations: [] };
+      }
+      if (url === '/models/ocean-surface.glb') {
+        return { scene: oceanRoot, animations: [] };
+      }
+      return plateFake.gltf;
+    };
+
+    const controller = await mountCoastalScene(document, window);
+    expect(controller).not.toBeNull();
+
+    // 1. Fish swim shader receives geometry-local Z bounds [-1, +1] and scaled uSwimAmp
+    expect(fishMesh.frustumCulled).toBe(false);
+    expect(fishMesh.material).toBeInstanceOf(MeshPhysicalMaterial);
+
+    const fishShader = {
+      defines: {},
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: '#include <common>\nvoid main() {\n#include <begin_vertex>\n}',
+      fragmentShader: '#include <common>\nvoid main() {}',
+    };
+    const fishCompiledMat = fishMesh.material as MeshPhysicalMaterial;
+    fishCompiledMat.onBeforeCompile(
+      fishShader as unknown as WebGLProgramParametersWithUniforms,
+      {} as WebGLRenderer,
+    );
+
+    expect(fishShader.uniforms.uMinZ.value).toBeCloseTo(-1.0, 5);
+    expect(fishShader.uniforms.uSpanZ.value).toBeCloseTo(2.0, 5);
+    expect(fishShader.uniforms.uSwimAmp.value).toBeCloseTo(0.28, 5);
+
+    // Run one frame at p = 0 and verify uSwimAmp keeps geometry-space scaling (not unscaled 0.14)
+    const renderer = mocks.instances[0];
+    const loopFn = renderer.setAnimationLoop.mock.calls[0][0] as () => void;
+    loopFn();
+    expect(fishShader.uniforms.uSwimAmp.value).toBeCloseTo(0.28, 5);
+
+    // 2. Ocean shader receives geometry-local XZ bounds [-1, +1] (not Box3().setFromObject ~0.039)
+    expect(oceanMesh.frustumCulled).toBe(false);
+    const oceanShader = {
+      defines: {},
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader:
+        '#include <common>\nvoid main() {\n#include <begin_vertex>\n#include <worldpos_vertex>\n}',
+      fragmentShader: [
+        '#include <common>',
+        'void main() {',
+        '  vec3 outgoingLight = vec3(0.0);',
+        '  vec4 diffuseColor = vec4(1.0);',
+        '  #include <opaque_fragment>',
+        '  #include <tonemapping_fragment>',
+        '  #include <colorspace_fragment>',
+        '  #include <dithering_fragment>',
+        '}',
+      ].join('\n'),
+    };
+    const oceanCompiledMat = oceanMesh.material as MeshStandardMaterial;
+    oceanCompiledMat.onBeforeCompile(
+      oceanShader as unknown as WebGLProgramParametersWithUniforms,
+      {} as WebGLRenderer,
+    );
+
+    expect((oceanShader.uniforms.uPatchMinXZ.value as { x: number; y: number }).x).toBeCloseTo(-1.0, 5);
+    expect((oceanShader.uniforms.uPatchMinXZ.value as { x: number; y: number }).y).toBeCloseTo(-1.0, 5);
+    expect((oceanShader.uniforms.uPatchSizeXZ.value as { x: number; y: number }).x).toBeCloseTo(2.0, 5);
+    expect((oceanShader.uniforms.uPatchSizeXZ.value as { x: number; y: number }).y).toBeCloseTo(2.0, 5);
+
+    // Geometry-local swell amplitude (not 0.00045)
+    expect(oceanShader.vertexShader).not.toContain('0.00045');
+    expect(oceanShader.vertexShader).toContain('swellScale');
+
+    // View-space Fresnel and linear outgoingLight/diffuseColor.a injected BEFORE #include <opaque_fragment>
+    const fresnelIndex = oceanShader.fragmentShader.indexOf('fresnelTerm');
+    const opaqueIndex = oceanShader.fragmentShader.indexOf('#include <opaque_fragment>');
+    const tonemapIndex = oceanShader.fragmentShader.indexOf('#include <tonemapping_fragment>');
+    expect(fresnelIndex).toBeGreaterThan(-1);
+    expect(opaqueIndex).toBeGreaterThan(fresnelIndex);
+    expect(tonemapIndex).toBeGreaterThan(opaqueIndex);
+    expect(oceanShader.fragmentShader).toContain('normalize(normal)');
+    expect(oceanShader.fragmentShader).toContain('normalize(vViewPosition)');
+    expect(oceanShader.fragmentShader).toContain('outgoingLight = mix(outgoingLight, uFresnelColor');
+    expect(oceanShader.fragmentShader).toContain('diffuseColor.a *= uWaterOpacity * edgeFadeX * edgeFadeZ');
+    expect(oceanShader.fragmentShader).not.toContain('cameraPosition - vOceanWorldPos');
+    expect(oceanShader.fragmentShader).not.toContain('vNormal');
+    expect(oceanShader.fragmentShader).not.toContain('gl_FragColor');
+
+    controller?.destroy();
+  });
+
+  it('parses rgba() CSS color tokens, tears down partial initialization on error, and aborts in-flight loads on reduced motion', async () => {
+    // 1. rgba() -> rgb() token parsing in readSceneTokens
+    const styleSpy = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      getPropertyValue: (prop: string) =>
+        prop === '--color-sea-caustic' ? 'rgba(10, 20, 30, 0.5)' : '',
+    } as CSSStyleDeclaration);
+    const parsedTokens = readSceneTokens(document, window);
+    expect(parsedTokens.seaCaustic).toBe('rgb(10, 20, 30)');
+    styleSpy.mockRestore();
+
+    // 2. Partial initialization failure (e.g., PMREMGenerator throws) disposes renderer and removes canvas
+    mockSceneLayoutRects(1280, 800);
+    mocks.pmremFromSceneOverride = () => {
+      throw new Error('PMREM failed');
+    };
+    const partialResult = await mountCoastalScene(document, window);
+    expect(partialResult).toBeNull();
+    expect(mocks.instances[0].dispose).toHaveBeenCalledTimes(1);
+    expect(mocks.instances[0].forceContextLoss).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('canvas.coastal-canvas')).toBeNull();
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+    mocks.pmremFromSceneOverride = null;
+
+    // 3. Toggling prefers-reduced-motion: reduce mid-load aborts LoadingManager and stays in fallback
+    vi.useFakeTimers();
+    document.body.innerHTML = renderPageHtml(site, menu);
+    mockSceneLayoutRects(1280, 800);
+    const media = mockReducedMotion(false);
+    mockProbeCanvas('webgl2');
+    Reflect.deleteProperty(window, 'requestIdleCallback');
+
+    let rejectPendingLoad: ((err: Error) => void) | null = null;
+    mocks.loadAsyncImpl = (_url, manager) =>
+      new Promise((_resolve, reject) => {
+        rejectPendingLoad = reject;
+        const origAbort = manager.abort;
+        manager.abort = () => {
+          origAbort();
+          reject(new Error('Aborted by reduced motion'));
+        };
+      });
+
+    cleanupScene = initCoastalScene(document, window, async () => ({
+      mountCoastalScene,
+    }));
+
+    vi.advanceTimersByTime(1500);
+    await vi.waitFor(() => expect(rejectPendingLoad).not.toBeNull());
+
+    media.setMatches(true);
+    await vi.waitFor(() => expect(mocks.loadingManagerAbort).toHaveBeenCalledTimes(1));
     expect(document.documentElement.dataset.sceneState).toBe('fallback');
   });
 });

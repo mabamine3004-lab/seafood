@@ -15,7 +15,11 @@ export interface CoastalSceneController {
 }
 
 export interface CoastalSceneModule {
-  mountCoastalScene(doc: Document, win: Window): Promise<CoastalSceneController | null>;
+  mountCoastalScene(
+    doc: Document,
+    win: Window,
+    signal?: AbortSignal,
+  ): Promise<CoastalSceneController | null>;
 }
 
 interface NavigatorWithCapabilities extends Navigator {
@@ -205,6 +209,7 @@ export function initCoastalScene(
   let disposed = false;
   let cancelDeferred: (() => void) | null = null;
   let controller: CoastalSceneController | null = null;
+  const abortController = typeof AbortController === 'function' ? new AbortController() : null;
 
   const motionQuery =
     typeof win.matchMedia === 'function'
@@ -215,6 +220,7 @@ export function initCoastalScene(
     disposed = true;
     cancelDeferred?.();
     cancelDeferred = null;
+    abortController?.abort();
     if (controller) {
       const activeController = controller;
       controller = null;
@@ -247,7 +253,7 @@ export function initCoastalScene(
         fallback();
         return;
       }
-      const mounted = await mod.mountCoastalScene(doc, win);
+      const mounted = await mod.mountCoastalScene(doc, win, abortController?.signal);
       if (disposed || motionQuery?.matches) {
         mounted?.destroy();
         fallback();
