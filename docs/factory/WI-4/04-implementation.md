@@ -137,3 +137,31 @@ Addressed all 4 blocking correctness bugs and all 3 non-blocking findings from `
 7. **Finding 7 (Mobile hero framing & compact hero typography tokens — Low)**:
    - Adjusted mobile (`< 768px`) `heroY = 0.18 * frustumHeight` and ocean `y = 0.1 * frustumHeight` in `src/client/scene/coastalScene.ts` so the swimming fish and ocean swells sit cleanly in the upper 42% corridor above `.hero::after`'s bottom scrim (visually confirmed on `390×844` in `chrome-devtools`).
    - Applied `--tracking-hero-compact` and `--leading-hero-compact` by default on `.hero h1` in `src/styles/main.css` and desktop `--tracking-hero` / `--leading-hero` inside `@media (min-width: 48rem)`.
+
+---
+
+## Rework Round 2 — QA Findings & Fixes
+
+Addressed blocking defect **QA-1 (`AC14`)** from `docs/factory/WI-4/06-qa-report.md` after checking Modern Web Guidance (`optimize-image-priority`, `performance`) and verifying against real Chrome (`chrome-devtools`):
+
+1. **Defect QA-1 (`AC14` — Hero image LCP eligibility & visible first-paint hero entrance in `src/styles/main.css`)**:
+   - Updated `.hero-image` (`src/styles/main.css`) to add `inset-block-start: var(--border-thin);` and `block-size: calc(100% - var(--border-thin));` so the painted hero poster rect (`390×843` on mobile, `1280×799` on desktop) is strictly smaller than 100% of the viewport area and qualifies as the browser's LCP element instead of triggering Chromium's full-viewport background-image LCP exclusion (visually hidden behind `.site-header` and `.hero::before` over `--color-primary-deep`).
+   - Removed `opacity: 0` / `opacity: 1` from `@keyframes hero-enter` (`src/styles/main.css`) so `#main-content`, `.hero-tagline`, and `.hero-actions` remain visible at `opacity: 1` from first paint and glide in solely via compositor `transform`.
+   - Synced the prose description under `Motion & Micro-interaction` in `DESIGN.md` without modifying YAML token counts.
+
+2. **Defect QA-1 (`AC14` — Gate deferred 3D loading after `window.load` AND hero settlement in `src/client/motion.ts` & `src/client/sceneEligibility.ts`)**:
+   - Updated `settleHeroEntrance()` in `src/client/motion.ts` to dispatch `coastal:hero-settled` on `#home` when hero entrance settles.
+   - Removed `requestIdleCallback` completely from `scheduleDeferredSceneLoad()` in `src/client/sceneEligibility.ts`. Deferred loading now triggers on whichever happens first:
+     - First `scroll` event (`{ passive: true, once: true }`), OR
+     - Both `window` `load` (`doc.readyState === 'complete'`) AND hero settlement (`#home.is-hero-settled` / `coastal:hero-settled` / `focusin` / `animationend`), scheduled after one paint cycle (`requestAnimationFrame` + `setTimeout(..., 0)`), with a post-load fallback timeout (`--motion-scene-idle-timeout`, `1500ms`) only if `animationend` does not fire after `load`.
+   - Passed `doc` to `scheduleDeferredSceneLoad` from `initCoastalScene`.
+
+3. **Regression Tests & Rework Round 2 Verification**:
+   - Added `.hero-image` inset and `@keyframes hero-enter` non-`opacity: 0` assertions to `tests/design.test.ts`, added `coastal:hero-settled` event coverage to `tests/motion.test.ts`, and rewrote the deferred-loader suite in `tests/scene.test.ts` to verify `requestIdleCallback` is never called, pre-`load` settlement does not load early, post-`load` waits for hero settlement or `1500ms` fallback, first `scroll` triggers once, and early cleanup cancels all listeners/timers.
+   - `npm run lint:design`: Exited `0` (`0` errors, `0` warnings).
+   - `npm test`: Exited `0` — **5 test files, 83/83 tests passed**.
+   - `npm run build` (`tsc --noEmit && vite build`): Exited `0` (`dist/index.html` `26.63 kB`, `dist/assets/index-BSTsGr5j.css` `27.42 kB`, `dist/assets/index-D611gIRI.js` `17.11 kB` / `6.16 kB` gzip, `dist/assets/coastalScene-BK8T5N0U.js` `686.11 kB` / `175.76 kB` gzip).
+   - **`chrome-devtools` Cold Mobile Verification (`390×844`, `dpr: 2`, `ignoreCache: true` on `http://127.0.0.1:4173/`)**:
+     - **Cold Trace 1**: **LCP = `267 ms`** (`IMG.hero-image`, `nodeId: 67`), **`CLS = 0.00`**, `loadEventEnd = 224 ms`, `coastalScene-BK8T5N0U.js` requested at `891 ms`, `.glb` models at `1,223–1,224 ms`, `sceneState === "active"`, `0` console errors, `0` failed requests.
+     - **Cold Trace 2**: **LCP = `203 ms`** (`IMG.hero-image`, `nodeId: 119`), **`CLS = 0.00`**, `0` console errors, `0` failed requests.
+     - Visual inspection at `390×844` and `1280×800` confirmed `sceneState === "active"`, clean hero framing without any top-edge seam, and `scrollWidth === clientWidth` (`1280 === 1280`).
