@@ -18,6 +18,7 @@ import {
   SRGBColorSpace,
   Scene,
   Timer,
+  Vector2,
   Vector3,
   WebGLRenderer,
   type AnimationAction,
@@ -32,6 +33,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import {
   computeStoryScrollProgress,
+  parseCssDurationMs,
   type CoastalSceneController,
 } from '../sceneEligibility';
 
@@ -159,7 +161,10 @@ export function readSceneTokens(doc: Document, win: Window): SceneTokens {
     lightSkyFill: readCssColor(styles, '--color-light-sky-fill', DEFAULT_SCENE_TOKENS.lightSkyFill),
     lightSeaBounce: readCssColor(styles, '--color-light-sea-bounce', DEFAULT_SCENE_TOKENS.lightSeaBounce),
     lightRimCoastal: readCssColor(styles, '--color-light-rim-coastal', DEFAULT_SCENE_TOKENS.lightRimCoastal),
-    loadTimeoutMs: readCssNumber(styles, '--motion-scene-load-timeout', DEFAULT_SCENE_TOKENS.loadTimeoutMs),
+    loadTimeoutMs: parseCssDurationMs(
+      styles?.getPropertyValue('--motion-scene-load-timeout') ?? '',
+      DEFAULT_SCENE_TOKENS.loadTimeoutMs,
+    ),
     dprMax: readCssNumber(styles, '--motion-scene-dpr-max', DEFAULT_SCENE_TOKENS.dprMax),
     cameraFov: readCssNumber(styles, '--motion-scene-camera-fov', DEFAULT_SCENE_TOKENS.cameraFov),
     cameraNear: readCssNumber(styles, '--motion-scene-camera-near', DEFAULT_SCENE_TOKENS.cameraNear),
@@ -241,7 +246,11 @@ export function computeStageWorldMetrics(
   return { frustumWidth, frustumHeight, plateScale };
 }
 
-function normalizeModelBounds(root: Object3D, targetMaxExtent = 1): {
+function normalizeModelBounds(
+  root: Object3D,
+  targetMaxExtent = 1,
+  centerVertical = false,
+): {
   pivot: Group;
   minZ: number;
   maxZ: number;
@@ -254,7 +263,8 @@ function normalizeModelBounds(root: Object3D, targetMaxExtent = 1): {
   const normScale = targetMaxExtent / maxDim;
 
   const pivot = new Group();
-  root.position.set(-center.x * normScale, -box.min.y * normScale, -center.z * normScale);
+  const yOffset = centerVertical ? -center.y * normScale : -box.min.y * normScale;
+  root.position.set(-center.x * normScale, yOffset, -center.z * normScale);
   root.scale.setScalar(normScale);
   pivot.add(root);
 
@@ -374,6 +384,8 @@ function enhanceOceanMaterial(
     uCausticColor: { value: Color };
     uFresnelStrength: { value: number };
     uCausticStrength: { value: number };
+    uPatchMinXZ: { value: Vector2 };
+    uPatchSizeXZ: { value: Vector2 };
   },
 ): MeshStandardMaterial {
   source.color.set(tokens.seaSurface);
@@ -389,17 +401,23 @@ function enhanceOceanMaterial(
     shader.uniforms.uCausticColor = oceanUniforms.uCausticColor;
     shader.uniforms.uFresnelStrength = oceanUniforms.uFresnelStrength;
     shader.uniforms.uCausticStrength = oceanUniforms.uCausticStrength;
+    shader.uniforms.uPatchMinXZ = oceanUniforms.uPatchMinXZ;
+    shader.uniforms.uPatchSizeXZ = oceanUniforms.uPatchSizeXZ;
 
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
         uniform float uTime;
-        varying vec3 vOceanWorldPos;`,
+        uniform vec2 uPatchMinXZ;
+        uniform vec2 uPatchSizeXZ;
+        varying vec3 vOceanWorldPos;
+        varying vec2 vOceanPatchUv;`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+        vOceanPatchUv = clamp((transformed.xz - uPatchMinXZ) / max(uPatchSizeXZ, vec2(0.0001)), 0.0, 1.0);
         float swellA = sin(transformed.x * 16.0 + uTime * 1.15) * cos(transformed.z * 12.0 - uTime * 0.85);
         float swellB = sin((transformed.x + transformed.z) * 24.0 - uTime * 1.65);
         transformed.y += (swellA * 0.00045 + swellB * 0.00022);`,
@@ -420,21 +438,25 @@ function enhanceOceanMaterial(
         uniform vec3 uCausticColor;
         uniform float uFresnelStrength;
         uniform float uCausticStrength;
-        varying vec3 vOceanWorldPos;`,
+        varying vec3 vOceanWorldPos;
+        varying vec2 vOceanPatchUv;`,
       )
       .replace(
         '#include <dithering_fragment>',
         `vec3 viewDirW = normalize(cameraPosition - vOceanWorldPos);
         float fresnelTerm = pow(1.0 - max(dot(normalize(vNormal), viewDirW), 0.0), 3.0);
-        float causticWave = sin(vOceanWorldPos.x * 3.8 + uTime * 1.3) * sin(vOceanWorldPos.z * 4.2 - uTime * 1.1);
-        float causticBand = smoothstep(0.35, 0.92, causticWave * 0.5 + 0.5);
+        float waveA = sin(vOceanWorldPos.x * 2.7 + sin(vOceanWorldPos.z * 2.1 + uTime * 1.15) + uTime * 0.9);
+        float waveB = cos(vOceanWorldPos.z * 3.4 - cos(vOceanWorldPos.x * 1.8 - uTime * 0.85) - uTime * 0.7);
+        float causticBand = smoothstep(0.45, 0.96, (waveA * 0.5 + waveB * 0.5) * 0.5 + 0.5);
+        float edgeFadeX = smoothstep(0.0, 0.24, vOceanPatchUv.x) * smoothstep(1.0, 0.76, vOceanPatchUv.x);
+        float edgeFadeZ = smoothstep(0.0, 0.28, vOceanPatchUv.y) * smoothstep(1.0, 0.72, vOceanPatchUv.y);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, uFresnelColor, fresnelTerm * uFresnelStrength);
-        gl_FragColor.rgb += uCausticColor * causticBand * uCausticStrength;
-        gl_FragColor.a *= uWaterOpacity;
+        gl_FragColor.rgb += uCausticColor * causticBand * uCausticStrength * 0.5;
+        gl_FragColor.a *= uWaterOpacity * edgeFadeX * edgeFadeZ;
         #include <dithering_fragment>`,
       );
   };
-  source.customProgramCacheKey = () => 'atlantic-ocean-surface-v1';
+  source.customProgramCacheKey = () => 'atlantic-ocean-surface-v2';
   source.needsUpdate = true;
   return source;
 }
@@ -558,6 +580,8 @@ export async function mountCoastalScene(
     uCausticColor: { value: new Color(tokens.seaCaustic) },
     uFresnelStrength: { value: tokens.waterFresnel },
     uCausticStrength: { value: tokens.causticStrength },
+    uPatchMinXZ: { value: new Vector2(-0.5, -0.5) },
+    uPatchSizeXZ: { value: new Vector2(1, 1) },
   };
 
   let currentProgress = 0;
@@ -652,13 +676,18 @@ export async function mountCoastalScene(
     const { frustumWidth, frustumHeight } = updateProjectionBounds();
     const isWide = (win.innerWidth || stageWidth) >= 768;
 
-    // 1. Ocean surface recedes across waterExitStart -> waterExitEnd
+    // 1. Ocean surface swells beneath the swimming fish and recedes across waterExitStart -> waterExitEnd
     const waterFade =
       1 - MathUtils.smoothstep(p, tokens.waterExitStart, tokens.waterExitEnd);
     oceanUniforms.uTime.value = elapsed;
-    oceanUniforms.uWaterOpacity.value = waterFade;
+    oceanUniforms.uWaterOpacity.value = waterFade * 0.88;
     oceanGroup.visible = waterFade > 0.005;
-    oceanGroup.position.set(0, -0.08 * frustumHeight - (1 - waterFade) * 1.15, -0.15);
+    oceanGroup.position.set(
+      isWide ? 0.14 * frustumWidth : 0,
+      (isWide ? -0.1 : -0.02) * frustumHeight - (1 - waterFade) * 1.15,
+      -0.2,
+    );
+    oceanGroup.rotation.set(0.24, 0, 0);
 
     // 2. Ceramic plate rises cleanly inside .catch-stage
     const plateAppear = MathUtils.smoothstep(p, tokens.waterExitStart, 0.72);
@@ -669,19 +698,19 @@ export async function mountCoastalScene(
       0,
     );
     plateGroup.scale.setScalar(plateWorldScale * MathUtils.lerp(0.86, 1.0, plateAppear));
-    plateGroup.rotation.set(MathUtils.lerp(0.18, 0.34, plateAppear), 0, 0);
+    plateGroup.rotation.set(MathUtils.lerp(0.24, 0.44, plateAppear), 0, 0);
 
-    // 3. Sea bream travels smoothly from hero ocean -> unobstructed arc -> plate center
+    // 3. Sea bream swims in the coastal swells -> unobstructed arc -> plated on ceramic dish
     const heroX = isWide ? 0.22 * frustumWidth : 0;
-    const heroY = isWide ? 0.04 * frustumHeight : 0.18 * frustumHeight;
-    _scratchHeroPos.set(heroX, heroY + Math.sin(elapsed * 1.4) * 0.05, 0.25);
+    const heroY = isWide ? -0.04 * frustumHeight : 0.04 * frustumHeight;
+    _scratchHeroPos.set(heroX, heroY + Math.sin(elapsed * 1.4) * 0.04, 0.25);
 
-    const arcMidX = MathUtils.lerp(heroX, _scratchPlatePos.x, 0.5) + (isWide ? 0.14 : 0.22);
-    const arcMidY = Math.max(heroY, _scratchPlatePos.y) + 0.36;
-    _scratchArcPos.set(arcMidX, arcMidY, 0.75);
+    const arcMidX = MathUtils.lerp(heroX, _scratchPlatePos.x, 0.5) + (isWide ? 0.12 : 0.18);
+    const arcMidY = Math.max(heroY, _scratchPlatePos.y) + 0.34;
+    _scratchArcPos.set(arcMidX, arcMidY, 0.72);
 
-    const plateRestY = _scratchPlatePos.y + plateNormHeight * plateWorldScale * 0.55;
-    _scratchLandPos.set(_scratchPlatePos.x, plateRestY, 0.06);
+    const plateRestY = _scratchPlatePos.y + plateNormHeight * plateWorldScale * 0.34;
+    _scratchLandPos.set(_scratchPlatePos.x, plateRestY, 0.04);
 
     const oneMinusT = 1 - p;
     const u = p;
@@ -698,7 +727,7 @@ export async function mountCoastalScene(
     );
 
     const heroFishScale = isWide ? 1.55 : 1.08;
-    const platedFishScale = plateWorldScale * 0.62;
+    const platedFishScale = plateWorldScale * 0.72;
     fishGroup.scale.setScalar(MathUtils.lerp(heroFishScale, platedFishScale, p));
 
     // Swim undulation tapers smoothly to 0 as the fish settles on the plate
@@ -711,13 +740,13 @@ export async function mountCoastalScene(
     }
 
     const settleBlend = MathUtils.smoothstep(p, tokens.plateSettle, 1.0);
-    const leapPitch = Math.sin(p * Math.PI) * -0.28;
+    const leapPitch = Math.sin(p * Math.PI) * -0.24;
     const yawSwim = Math.PI * 0.52;
     const yawPlated = Math.PI * 0.5;
     fishGroup.rotation.set(
-      MathUtils.lerp(leapPitch, 0.34, settleBlend),
+      MathUtils.lerp(leapPitch, 0.44, settleBlend),
       MathUtils.lerp(yawSwim, yawPlated, settleBlend),
-      MathUtils.lerp(0, -1.28, settleBlend),
+      MathUtils.lerp(0, -1.42, settleBlend),
     );
 
     renderer.render(scene, camera);
@@ -827,8 +856,8 @@ export async function mountCoastalScene(
     return null;
   }
 
-  // Normalize & wire fish
-  const normalizedFish = normalizeModelBounds(fishGltf.scene, 1.0);
+  // Normalize & wire fish (centered vertically around its spine for natural plating)
+  const normalizedFish = normalizeModelBounds(fishGltf.scene, 1.0, true);
   swimUniforms.uMinZ.value = normalizedFish.minZ;
   swimUniforms.uSpanZ.value = Math.max(0.01, normalizedFish.maxZ - normalizedFish.minZ);
   normalizedFish.pivot.traverse((child) => {
@@ -875,8 +904,15 @@ export async function mountCoastalScene(
   plateGroup.visible = false;
 
   // Normalize & wire ocean surface
+  const rawOceanBox = new Box3().setFromObject(oceanGltf.scene);
+  const rawOceanSize = rawOceanBox.getSize(new Vector3());
+  oceanUniforms.uPatchMinXZ.value.set(rawOceanBox.min.x, rawOceanBox.min.z);
+  oceanUniforms.uPatchSizeXZ.value.set(
+    Math.max(0.0001, rawOceanSize.x),
+    Math.max(0.0001, rawOceanSize.z),
+  );
   const normalizedOcean = normalizeModelBounds(oceanGltf.scene, 1.0);
-  normalizedOcean.pivot.scale.set(11.0, 2.2, 6.5);
+  normalizedOcean.pivot.scale.set(7.6, 2.2, 5.2);
   normalizedOcean.pivot.traverse((child) => {
     if ((child as Mesh).isMesh) {
       const mesh = child as Mesh;

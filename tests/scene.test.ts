@@ -4,6 +4,7 @@ import {
   computeStoryScrollProgress,
   evaluate3DEligibility,
   initCoastalScene,
+  parseCssDurationMs,
   scheduleDeferredSceneLoad,
   type CoastalSceneController,
   type CoastalSceneModule,
@@ -520,6 +521,15 @@ describe('3D scene eligibility, scroll math, and deferred loader', () => {
     expect(computeStoryScrollProgress(Number.NaN, 100, 80)).toBe(0);
     expect(computeStoryScrollProgress(80, 80, 80)).toBe(1);
     expect(computeStoryScrollProgress(80, 120, 80)).toBe(0);
+
+    // Minified CSS durations ("1.5s", "20s") and millisecond values ("1500ms", "20000ms")
+    expect(parseCssDurationMs('1.5s', 500)).toBe(1500);
+    expect(parseCssDurationMs('20s', 500)).toBe(20000);
+    expect(parseCssDurationMs('1500ms', 500)).toBe(1500);
+    expect(parseCssDurationMs('20000ms', 500)).toBe(20000);
+    expect(parseCssDurationMs('.52s', 500)).toBe(520);
+    expect(parseCssDurationMs('', 20000)).toBe(20000);
+    expect(parseCssDurationMs('-5s', 20000)).toBe(20000);
   });
 
   it('cancels pending deferred load and tears down active scene on live prefers-reduced-motion change', async () => {

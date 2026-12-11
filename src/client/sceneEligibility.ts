@@ -25,7 +25,7 @@ interface NavigatorWithCapabilities extends Navigator {
   };
 }
 
-interface WindowWithIdleCallback extends Window {
+interface IdleCallbackApi {
   requestIdleCallback?: (
     callback: IdleRequestCallback,
     options?: IdleRequestOptions,
@@ -34,6 +34,25 @@ interface WindowWithIdleCallback extends Window {
 }
 
 const DEFAULT_IDLE_TIMEOUT_MS = 1500;
+
+/** Parses a CSS duration string (`"1500ms"`, `"1.5s"`, or unitless ms) into milliseconds. */
+export function parseCssDurationMs(raw: string, fallback: number): number {
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) {
+    return fallback;
+  }
+  const value = Number.parseFloat(trimmed);
+  if (!Number.isFinite(value) || value < 0) {
+    return fallback;
+  }
+  if (trimmed.endsWith('ms')) {
+    return value;
+  }
+  if (trimmed.endsWith('s')) {
+    return value * 1000;
+  }
+  return value;
+}
 
 /** Evaluates synchronously whether the current environment is eligible for the 3D scene. */
 export function evaluate3DEligibility(
@@ -113,11 +132,11 @@ export function scheduleDeferredSceneLoad(
     Number.isFinite(idleTimeoutMs) && idleTimeoutMs >= 0
       ? idleTimeoutMs
       : DEFAULT_IDLE_TIMEOUT_MS;
-  const idleWin = win as WindowWithIdleCallback;
+  const idleWin = win as Window & IdleCallbackApi;
 
   let settled = false;
   let idleHandle: number | null = null;
-  let timerHandle: ReturnType<typeof setTimeout> | null = null;
+  let timerHandle: number | null = null;
 
   const cancel = () => {
     if (idleHandle !== null && typeof idleWin.cancelIdleCallback === 'function') {
@@ -160,13 +179,8 @@ function readIdleTimeoutMs(doc: Document, win: Window): number {
   }
   const raw = win
     .getComputedStyle(doc.documentElement)
-    .getPropertyValue('--motion-scene-idle-timeout')
-    .trim();
-  if (!raw) {
-    return DEFAULT_IDLE_TIMEOUT_MS;
-  }
-  const parsed = Number.parseFloat(raw);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_IDLE_TIMEOUT_MS;
+    .getPropertyValue('--motion-scene-idle-timeout');
+  return parseCssDurationMs(raw, DEFAULT_IDLE_TIMEOUT_MS);
 }
 
 /**
