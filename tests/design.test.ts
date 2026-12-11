@@ -55,30 +55,45 @@ describe('approved design refinements', () => {
     expect(categoryHeading).toContain('font-weight: var(--weight-semibold);');
   });
 
-  it('scales the hero continuously from 44px to a 76px desktop maximum', () => {
+  it('scales the hero continuously from 46px to an 84px desktop maximum', () => {
     const rootTokens = ruleBody(':root', tokens);
-    expect(rootTokens).toContain('--text-hero: 4.75rem;');
-    expect(rootTokens).toContain('--text-hero-compact: 2.75rem;');
+    expect(rootTokens).toContain('--text-hero: 5.25rem;');
+    expect(rootTokens).toContain('--text-hero-compact: 2.875rem;');
+    expect(rootTokens).toContain('--leading-hero: 0.98;');
+    expect(rootTokens).toContain('--leading-hero-compact: 1.02;');
+    expect(rootTokens).toContain('--tracking-hero: -0.03em;');
+    expect(rootTokens).toContain('--tracking-hero-compact: -0.025em;');
     expect(ruleBody('.hero h1')).toContain(
       'font-size: clamp(var(--text-hero-compact), 6vw, var(--text-hero));',
     );
   });
 
-  it('maps every DESIGN.md motion token and decorative color token into tokens.css', () => {
+  it('maps every DESIGN.md color, spacing, and motion token into tokens.css without deprecated WI-2 tokens', () => {
     const rootTokens = ruleBody(':root', tokens);
     const colors = extractYamlSection('colors');
     const motion = extractYamlSection('motion');
 
-    expect(colors['shimmer-highlight']).toBeTruthy();
-    expect(colors['wave-crest']).toBeTruthy();
-    expect(rootTokens).toContain('--color-shimmer-highlight:');
-    expect(rootTokens).toContain('--color-wave-crest:');
+    const colorKeys = Object.keys(colors);
+    expect(colorKeys).toHaveLength(39);
+    for (const key of colorKeys) {
+      expect(rootTokens, `Missing --color-${key} in tokens.css`).toContain(`--color-${key}:`);
+    }
+
+    expect(rootTokens).toContain('--hero-copy-max: 34rem;');
+    expect(rootTokens).toContain('--catch-stage-min-height: 16.25rem;');
 
     const motionKeys = Object.keys(motion);
-    expect(motionKeys.length).toBeGreaterThan(30);
+    expect(motionKeys).toHaveLength(56);
     for (const key of motionKeys) {
       expect(rootTokens, `Missing --motion-${key} in tokens.css`).toContain(`--motion-${key}:`);
     }
+
+    expect(tokens).not.toContain('--color-wave-crest');
+    expect(tokens).not.toMatch(/--motion-wave-/);
+    expect(tokens).not.toMatch(/--motion-fish-/);
+    expect(tokens).not.toMatch(/--motion-parallax-sea-/);
+    expect(tokens).not.toContain('--motion-parallax-wave-cap');
+    expect(tokens).not.toContain('--motion-parallax-copy-cap');
   });
 
   it('animates only transform and opacity across all transitions and keyframes', () => {
