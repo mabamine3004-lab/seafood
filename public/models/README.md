@@ -31,3 +31,27 @@ All 3D models in `public/models/` were generated with **Meshy** (`meshy-7.1` geo
   - **Triangles**: `8,000` -> `7,548` (`11,251` vertices)
   - **Textures**: `2048x2048` (JPEG/PNG) -> `768x768` WebP (`baseColorTexture`, `metallicRoughnessTexture`, `normalTexture`)
   - **Size**: `10,658,504` bytes raw Meshy export -> `214,568` bytes optimised (`198,057` bytes / `193.4 KB` gzipped)
+
+### 3. `ocean-surface.glb` — Atlantic Ocean Swell Surface
+
+- **Source**: Meshy
+- **Preview task ID**: `01a264c0-4795-7137-8426-b82083707021` (`text_to_3d_preview`, `ai_model: "meshy-7.1"`, `target_polycount: 6000`, `topology: "triangle"`, `auto_size: true`)
+  - **Prompt**: `"Gentle sculpted Atlantic ocean water surface patch, organic rolling coastal swells and soft ripples, wide flat-ish rectangular sea plane with natural wave crests, clean edges, no foam props, no rocks, no boats"`
+- **Refine task ID**: `01a264c2-46e1-727b-9e49-04ef6850770f` (`text_to_3d_refine`, `ai_model: "meshy-7"`, `enable_pbr: true`, `texture_resolution: "2k"`)
+  - **Texture prompt**: `"Deep Atlantic teal-navy ocean water surface with subtle sun-dappled wave ripples, organic caustic highlights, smooth wet specular water roughness"`
+- **Optimisation**: `optimize --compress meshopt --meshopt-level high --texture-compress webp --texture-size 512 --simplify true --simplify-ratio 0.75 --simplify-error 0.002 --weld true`
+- **Stats**:
+  - **Triangles**: `6,000` -> `4,500` (`2,685` vertices)
+  - **Textures**: `2048x2048` (JPEG/PNG) -> `512x512` WebP (`baseColorTexture`, `metallicRoughnessTexture`, `normalTexture`)
+  - **Size**: `3,301,544` bytes raw Meshy export -> `39,416` bytes optimised (`33,162` bytes / `32.4 KB` gzipped)
+
+## Combined 3D Payload Summary
+
+| Asset | Triangles (Pre -> Post) | Max Texture | Raw Export | Optimised GLB | Gzipped GLB | Budget |
+|---|---:|---|---:|---:|---:|---|
+| `sea-bream.glb` | 10,000 -> 7,200 | 768x768 WebP | 10,565,412 B | 176,012 B | 166,785 B (162.9 KB) | `<= 300 KB` |
+| `ceramic-plate.glb` | 8,000 -> 7,548 | 768x768 WebP | 10,658,504 B | 214,568 B | 198,057 B (193.4 KB) | — |
+| `ocean-surface.glb` | 6,000 -> 4,500 | 512x512 WebP | 3,301,544 B | 39,416 B | 33,162 B (32.4 KB) | — |
+| **Total** | **24,000 -> 19,248** | — | **24,525,460 B** | **429,996 B** | **398,004 B (388.7 KB)** | **`<= 600 KB`** |
+
+Validation (`npx -y @gltf-transform/cli validate <file> --ignore ACCESSOR_WEIGHTS_NON_NORMALIZED`) reported `0` errors across all three assets.
