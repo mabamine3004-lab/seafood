@@ -11,6 +11,8 @@ const DEFAULT_OUTPUT = resolve(__dirname, '../public/models/sea-bream-rigged.glb
 
 const SPINE_BONE_COUNT = 12;
 const SIGMA_BONES = 1.35;
+const SWIM_DURATION_SEC = 1.4;
+const SWIM_FPS = 30;
 
 /** Creates a NodeIO instance wired with all glTF extensions and Meshopt codecs. */
 async function createNodeIO() {
@@ -468,7 +470,101 @@ function assignSkinWeights(doc, primitives, rigInfo, vertexRegions) {
   }
 }
 
-/** Verifies skinning attribute bounds, weight sums, and inverseBindMatrices. */
+function eulerAxisQuat(axis, angleRad) {
+  const half = angleRad * 0.5;
+  const s = Math.sin(half);
+  const c = Math.cos(half);
+  if (axis === 'x') return [s, 0, 0, c];
+  if (axis === 'y') return [0, s, 0, c];
+  return [0, 0, s, c];
+}
+
+/**
+ * Bakes a seamless looping 1.4 s Swim AnimationClip (43 keyframes at 30 fps)
+ * with a travelling sinusoidal wave along the 12-bone spine and subtle fin flutter.
+ */
+function bakeSwimClip(doc, rigInfo, durationSec = SWIM_DURATION_SEC, fps = SWIM_FPS) {
+  const frameCount = Math.round(durationSec * fps); // 42 intervals -> 43 keyframes
+  const times = new Float32Array(frameCount + 1);
+  for (let i = 0; i <= frameCount; i++) {
+    times[i] = (i / frameCount) * durationSec;
+  }
+
+  const buffer = doc.getRoot().listBuffers()[0];
+  const timeAccessor = doc
+    .createAccessor('SwimTimes', buffer)
+    .setType(Accessor.Type.SCALAR)
+    .setArray(times);
+
+  const animation = doc.createAnimation('Swim');
+
+  const addRotationTrack = (node, name, sampleFn) => {
+    const quats = new Float32Array((frameCount + 1) * 4);
+    for (let i = 0; i < frameCount; i++) {
+      const phaseProgress = i / frameCount; // [0, 1)
+      const q = sampleFn(phaseProgress);
+      quats[i * 4 + 0] = q[0];
+      quats[i * 4 + 1] = q[1];
+      quats[i * 4 + 2] = q[2];
+      quats[i * 4 + 3] = q[3];
+    }
+    // Exact frame 0 match at t = durationSec for seamless LoopRepeat
+    quats[frameCount * 4 + 0] = quats[0];
+    quats[frameCount * 4 + 1] = quats[1];
+    quats[frameCount * 4 + 2] = quats[2];
+    quats[frameCount * 4 + 3] = quats[3];
+
+    const outAccessor = doc
+      .createAccessor(name, buffer)
+      .setType(Accessor.Type.VEC4)
+      .setArray(quats);
+    const sampler = doc
+      .createAnimationSampler()
+      .setInput(timeAccessor)
+      .setOutput(outAccessor)
+      .setInterpolation('LINEAR');
+    const channel = doc
+      .createAnimationChannel()
+      .setTargetNode(node)
+      .setTargetPath('rotation')
+      .setSampler(sampler);
+    animation.addSampler(sampler);
+    animation.addChannel(channel);
+  };
+
+  for (let k = 0; k < rigInfo.spineJoints.length; k++) {
+    const tNorm = k / (rigInfo.spineJoints.length - 1);
+    const amp = 0.012 + (0.18 - 0.012) * Math.pow(tNorm, 1.65);
+    addRotationTrack(rigInfo.spineJoints[k], `Spine_${String(k).padStart(2, '0')}_Rot`, (u) => {
+      const phi = Math.PI * 2 * u - k * 0.42;
+      return eulerAxisQuat('y', Math.sin(phi) * amp);
+    });
+  }
+
+  const { finIndices, joints } = rigInfo;
+  if (finIndices.pectoralL >= 0) {
+    addRotationTrack(joints[finIndices.pectoralL], 'Fin_Pectoral_L_Rot', (u) => {
+      const angle = Math.sin(Math.PI * 2 * u + 0.8) * 0.087; // ~5 deg
+      return eulerAxisQuat('z', angle);
+    });
+  }
+  if (finIndices.pectoralR >= 0) {
+    addRotationTrack(joints[finIndices.pectoralR], 'Fin_Pectoral_R_Rot', (u) => {
+      const angle = -Math.sin(Math.PI * 2 * u + 0.8) * 0.087; // ~5 deg mirrored
+      return eulerAxisQuat('z', angle);
+    });
+  }
+  if (finIndices.dorsalFin >= 0) {
+    addRotationTrack(joints[finIndices.dorsalFin], 'Fin_Dorsal_Rot', (u) => {
+      const angle = Math.sin(Math.PI * 2 * u - 1.1) * 0.061; // ~3.5 deg
+      return eulerAxisQuat('z', angle);
+    });
+  }
+
+  return { animation, keyframeCount: frameCount + 1, durationSec };
+}
+
+/** Verifies skinning attribute bounds, weight sums, inverseBindMatrices, and Swim clip. */
 async function verifyRiggedGlb(io, outputPath) {
   const doc = await io.read(outputPath);
   await doc.transform(dequantize());
@@ -522,10 +618,43 @@ async function verifyRiggedGlb(io, outputPath) {
     }
   }
 
+  const anims = root.listAnimations();
+  if (anims.length !== 1 || anims[0].getName() !== 'Swim') {
+    throw new Error(`Expected single Swim animation, got ${anims.map((a) => a.getName()).join(',')}`);
+  }
+  const channels = anims[0].listChannels();
+  if (channels.length !== joints.length) {
+    throw new Error(`Expected ${joints.length} animation channels, got ${channels.length}`);
+  }
+
+  let clipDuration = 0;
+  for (const ch of channels) {
+    const sampler = ch.getSampler();
+    const input = sampler?.getInput();
+    const output = sampler?.getOutput();
+    if (!input || !output || input.getCount() < 2) {
+      throw new Error(`Invalid sampler on channel ${ch.getName()}`);
+    }
+    const times = input.getArray();
+    clipDuration = Math.max(clipDuration, times[times.length - 1]);
+    const q0 = [0, 0, 0, 0];
+    const qN = [0, 0, 0, 0];
+    output.getElement(0, q0);
+    output.getElement(output.getCount() - 1, qN);
+    for (let c = 0; c < 4; c++) {
+      if (Math.abs(q0[c] - qN[c]) > 1e-3) {
+        throw new Error(`Loop mismatch on ${ch.getName()} component ${c}: ${q0[c]} vs ${qN[c]}`);
+      }
+    }
+  }
+
   return {
     jointCount: joints.length,
     totalTriangles,
     primitives: meshes[0].listPrimitives().length,
+    clipName: anims[0].getName(),
+    clipDuration: Number(clipDuration.toFixed(3)),
+    channels: channels.length,
   };
 }
 
@@ -547,6 +676,7 @@ async function main() {
       vertexRegions,
     );
     assignSkinWeights(doc, primitives, rigInfo, vertexRegions);
+    const clipStats = bakeSwimClip(doc, rigInfo);
 
     await doc.transform(
       prune(),
@@ -560,6 +690,7 @@ async function main() {
     console.log('Bounds (m):', bounds);
     console.log('Material triangle split:', counts);
     console.log('Joints created:', rigInfo.joints.length, 'Fin indices:', rigInfo.finIndices);
+    console.log('Baked clip:', clipStats.animation.getName(), clipStats.durationSec, 's', clipStats.keyframeCount, 'keys');
   }
 
   const stats = await verifyRiggedGlb(io, DEFAULT_OUTPUT);
