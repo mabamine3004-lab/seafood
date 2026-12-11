@@ -142,4 +142,29 @@ describe('approved design refinements', () => {
       expect(rangeIndex).toBeGreaterThan(animationIndex);
     }
   });
+
+  it('keeps hero permanently settled once focused/ended, orders :active after :hover, and avoids double underlines on contact/footer links', () => {
+    const heroSettledRule = ruleBody(
+      '.hero.is-hero-settled :is(#main-content, .hero-tagline, .hero-actions), :is(#main-content, .hero-tagline, .hero-actions):is(:focus, :focus-visible, :focus-within)',
+    );
+    expect(heroSettledRule).toContain('animation: none;');
+    expect(heroSettledRule).toContain('opacity: 1;');
+    expect(heroSettledRule).toContain('transform: none;');
+
+    const hoverIndex = styles.indexOf('.button:hover,\n  .menu-toggle:hover');
+    const activeIndex = styles.indexOf('.button:active,\n  .menu-toggle:active');
+    const reducedIndex = styles.indexOf('@media (prefers-reduced-motion: reduce)');
+    expect(hoverIndex).toBeGreaterThan(-1);
+    expect(activeIndex).toBeGreaterThan(hoverIndex);
+    expect(reducedIndex).toBeGreaterThan(activeIndex);
+    expect(ruleBody('.button:hover, .menu-toggle:hover')).toContain(
+      'translate3d(0, calc(-1 * var(--motion-lift-distance)), 0)',
+    );
+    expect(ruleBody('.button:active, .menu-toggle:active')).toContain(
+      'scale(var(--motion-press-scale))',
+    );
+
+    expect(styles).not.toContain('.contact-links a::after');
+    expect(styles).not.toContain('.footer-list a::after');
+  });
 });
