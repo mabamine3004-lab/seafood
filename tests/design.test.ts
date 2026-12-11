@@ -38,8 +38,50 @@ describe('approved design refinements', () => {
       ruleBody(':where(a, button, input, select, textarea, [tabindex]):focus-visible'),
     ).toContain('outline: var(--focus-ring) solid var(--focus-ring-color);');
 
-    const darkSurfaces = ruleBody('.skip-link, .site-header, .hero, .catch-section, .site-footer');
+    const darkSurfaces = ruleBody(
+      '.skip-link, .site-header, .coastal-story-band, .hero, .catch-section, .site-footer',
+    );
     expect(darkSurfaces).toContain('--focus-ring-color: var(--color-tertiary-light);');
+  });
+
+  it('frames the single shared sticky WebGL stage inside .coastal-story-band without WI-2 SVG rules', () => {
+    const storyBand = ruleBody('.coastal-story-band');
+    expect(storyBand).toContain('isolation: isolate;');
+    expect(storyBand).toContain('background: var(--color-primary-deep);');
+    expect(storyBand).not.toContain('overflow: hidden');
+
+    const canvasStage = ruleBody('.coastal-canvas-stage');
+    expect(canvasStage).toContain('position: sticky;');
+    expect(canvasStage).toContain('pointer-events: none;');
+    expect(canvasStage).toContain('z-index: 1;');
+
+    const canvasRule = ruleBody('.coastal-canvas');
+    expect(canvasRule).toContain('opacity: 0;');
+    expect(canvasRule).toContain('pointer-events: none;');
+
+    const heroRule = ruleBody('.hero');
+    expect(heroRule).not.toContain('isolation: isolate');
+    expect(heroRule).not.toContain('z-index:');
+
+    const catchSectionRule = ruleBody('.catch-section');
+    expect(catchSectionRule).not.toContain('z-index:');
+    expect(catchSectionRule).not.toContain('background: var(--color-primary)');
+
+    const catchStageRule = ruleBody('.catch-stage');
+    expect(catchStageRule).toContain('min-block-size: var(--catch-stage-min-height);');
+    expect(catchStageRule).toContain('background: transparent;');
+
+    for (const removedSelector of [
+      '.story-fish',
+      '.story-fish-static',
+      '.hero-wave-svg',
+      '.hero-coastal-layer',
+      '.hero-wave-band',
+      '.catch-image-frame',
+      'data-story-driver',
+    ]) {
+      expect(styles).not.toContain(removedSelector);
+    }
   });
 
   it('avoids overriding [hidden] with !important and omits dead status-banner rules', () => {
@@ -137,17 +179,18 @@ describe('approved design refinements', () => {
 
   it('guards scroll timelines with @supports, cancels entrance/reveal delays on focus, and honors reduced motion', () => {
     expect(styles).toContain(
-      '@supports ((animation-timeline: view()) and (animation-range: entry 0% entry 100%) and (timeline-scope: --hero-tl))',
+      '@supports ((animation-timeline: view()) and (animation-range: cover 0% cover 100%))',
     );
     expect(styles).toContain(
       ':is(#main-content, .hero-tagline, .hero-actions):is(:focus, :focus-visible, :focus-within)',
     );
     expect(styles).toContain('.reveal-ready .reveal:is(:focus, :focus-visible, :focus-within)');
-    expect(styles).toContain('.catch-image-frame.is-revealed .catch-shimmer');
-    expect(styles).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.story-fish-static\s*\{[^}]*display:\s*block;/);
+    expect(styles).toContain('.catch-stage.is-revealed .catch-shimmer');
+    expect(styles).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.coastal-canvas-stage\s*\{[^}]*display:\s*none;/);
+    expect(styles).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.catch-fallback-picture[\s\S]*?opacity:\s*1;/);
 
     const timelineRules = [...styles.matchAll(/\{([^{}]*animation-timeline:[^{}]*)\}/g)];
-    expect(timelineRules.length).toBeGreaterThanOrEqual(8);
+    expect(timelineRules).toHaveLength(2);
     for (const [, body] of timelineRules) {
       const animationIndex = body.indexOf('animation:');
       const timelineIndex = body.indexOf('animation-timeline:');
