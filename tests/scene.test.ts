@@ -1,0 +1,1026 @@
+import { fireEvent } from '@testing-library/dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  computeStoryScrollProgress,
+  evaluate3DEligibility,
+  initCoastalScene,
+  parseCssDurationMs,
+  scheduleDeferredSceneLoad,
+  type CoastalSceneController,
+  type CoastalSceneModule,
+} from '../src/client/sceneEligibility';
+import menuJson from '../src/data/menu.json';
+import siteJson from '../src/data/site.json';
+import { renderPageHtml } from '../src/render/page';
+import type { MenuData, SiteConfig } from '../src/types/restaurant';
+
+const mocks = vi.hoisted(() => {
+  const rendererCalls = {
+    instances: [] as Array<{
+      setPixelRatio: ReturnType<typeof vi.fn>;
+      setSize: ReturnType<typeof vi.fn>;
+      setClearColor: ReturnType<typeof vi.fn>;
+      compileAsync: ReturnType<typeof vi.fn>;
+      setAnimationLoop: ReturnType<typeof vi.fn>;
+      render: ReturnType<typeof vi.fn>;
+      dispose: ReturnType<typeof vi.fn>;
+      forceContextLoss: ReturnType<typeof vi.fn>;
+      toneMapping: unknown;
+      toneMappingExposure: number;
+      outputColorSpace: unknown;
+      shadowMap: { enabled: boolean; type: unknown };
+    }>,
+    pmremDispose: vi.fn(),
+    envTextureDispose: vi.fn(),
+    envRenderTargetDispose: vi.fn(),
+    pmremFromSceneOverride: null as null | (() => never),
+    roomDispose: vi.fn(),
+    timerConnect: vi.fn(),
+    timerUpdate: vi.fn(),
+    timerGetDelta: vi.fn(() => 0.016),
+    timerGetElapsed: vi.fn(() => 0.5),
+    timerDispose: vi.fn(),
+    lastMixerRoot: null as unknown,
+    mixerStopAllAction: vi.fn(),
+    mixerUncacheRoot: vi.fn(),
+    mixerUpdate: vi.fn(),
+    actionSetLoop: vi.fn(),
+    actionPlay: vi.fn(),
+    actionSetEffectiveWeight: vi.fn(),
+    loadingManagerAbort: vi.fn(),
+    setMeshoptDecoder: vi.fn(),
+    loadAsyncImpl: null as null | ((url: string, manager: { abort: () => void }) => Promise<unknown>),
+  };
+  return rendererCalls;
+});
+
+vi.mock('three', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('three')>();
+
+  class MockWebGLRenderer {
+    shadowMap = { enabled: false, type: actual.PCFShadowMap };
+    toneMapping: unknown = actual.NoToneMapping;
+    toneMappingExposure = 1;
+    outputColorSpace: unknown = actual.SRGBColorSpace;
+    setPixelRatio = vi.fn();
+    setSize = vi.fn();
+    setClearColor = vi.fn();
+    compileAsync = vi.fn(async () => {});
+    setAnimationLoop = vi.fn();
+    render = vi.fn();
+    dispose = vi.fn();
+    forceContextLoss = vi.fn();
+
+    constructor() {
+      mocks.instances.push(this);
+    }
+  }
+
+  class MockPMREMGenerator {
+    fromScene = vi.fn(() => {
+      if (mocks.pmremFromSceneOverride) {
+        return mocks.pmremFromSceneOverride();
+      }
+      return {
+        texture: { dispose: mocks.envTextureDispose },
+        dispose: mocks.envRenderTargetDispose,
+      };
+    });
+    dispose = mocks.pmremDispose;
+  }
+
+  class MockLoadingManager {
+    abort = mocks.loadingManagerAbort;
+  }
+
+  class MockTimer {
+    connect = mocks.timerConnect;
+    update = mocks.timerUpdate;
+    getDelta = mocks.timerGetDelta;
+    getElapsed = mocks.timerGetElapsed;
+    dispose = mocks.timerDispose;
+  }
+
+  class MockAnimationMixer {
+    private root: unknown;
+    constructor(root: unknown) {
+      this.root = root;
+      mocks.lastMixerRoot = root;
+    }
+    getRoot = vi.fn(() => this.root);
+    clipAction = vi.fn(() => ({
+      setLoop: mocks.actionSetLoop,
+      play: mocks.actionPlay,
+      setEffectiveWeight: mocks.actionSetEffectiveWeight,
+    }));
+    update = mocks.mixerUpdate;
+    stopAllAction = mocks.mixerStopAllAction;
+    uncacheRoot = mocks.mixerUncacheRoot;
+  }
+
+  return {
+    ...actual,
+    WebGLRenderer: MockWebGLRenderer,
+    PMREMGenerator: MockPMREMGenerator,
+    LoadingManager: MockLoadingManager,
+    Timer: MockTimer,
+    AnimationMixer: MockAnimationMixer,
+  };
+});
+
+vi.mock('three/addons/environments/RoomEnvironment.js', () => ({
+  RoomEnvironment: class MockRoomEnvironment {
+    dispose = mocks.roomDispose;
+  },
+}));
+
+vi.mock('three/addons/libs/meshopt_decoder.module.js', () => ({
+  MeshoptDecoder: { supported: true, ready: Promise.resolve() },
+}));
+
+vi.mock('three/addons/loaders/GLTFLoader.js', () => ({
+  GLTFLoader: class MockGLTFLoader {
+    private manager: { abort: () => void };
+    constructor(manager: { abort: () => void }) {
+      this.manager = manager;
+    }
+    setMeshoptDecoder = mocks.setMeshoptDecoder.mockReturnThis();
+    loadAsync = (url: string) => {
+      if (mocks.loadAsyncImpl) {
+        return mocks.loadAsyncImpl(url, this.manager);
+      }
+      return Promise.reject(new Error('No mock loader configured'));
+    };
+  },
+}));
+
+import {
+  ACESFilmicToneMapping,
+  BoxGeometry,
+  Group,
+  Mesh,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  PCFShadowMap,
+  PerspectiveCamera,
+  SRGBColorSpace,
+  Texture,
+  Vector3,
+  type WebGLProgramParametersWithUniforms,
+  type WebGLRenderer,
+} from 'three';
+import {
+  mountCoastalScene,
+  projectStageCenterToWorld,
+  readSceneTokens,
+} from '../src/client/scene/coastalScene';
+
+const site: SiteConfig = siteJson;
+const menu: MenuData = menuJson as MenuData;
+
+let cleanupScene: (() => void) | null = null;
+const originalNavigator = window.navigator;
+const originalMatchMedia = window.matchMedia;
+const originalDpr = window.devicePixelRatio;
+const originalObserver = window.IntersectionObserver;
+const originalResizeObserver = (window as unknown as { ResizeObserver?: unknown }).ResizeObserver;
+const originalRequestIdleCallback = (window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback;
+const originalCancelIdleCallback = (window as unknown as { cancelIdleCallback?: unknown }).cancelIdleCallback;
+
+function mockReducedMotion(initialMatches = false) {
+  let matches = initialMatches;
+  const listeners = new Set<(event: MediaQueryListEvent) => void>();
+
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: vi.fn((query: string) => ({
+      get matches() {
+        return query === '(prefers-reduced-motion: reduce)' ? matches : false;
+      },
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn((_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        if (query === '(prefers-reduced-motion: reduce)') {
+          listeners.add(listener);
+        }
+      }),
+      removeEventListener: vi.fn((_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        listeners.delete(listener);
+      }),
+      dispatchEvent: vi.fn(() => true),
+    })),
+  });
+
+  return {
+    setMatches(next: boolean) {
+      matches = next;
+      const event = { matches: next, media: '(prefers-reduced-motion: reduce)' } as MediaQueryListEvent;
+      for (const listener of listeners) {
+        listener(event);
+      }
+    },
+  };
+}
+
+function mockNavigatorCapabilities(overrides: {
+  deviceMemory?: number;
+  hardwareConcurrency?: number;
+  saveData?: boolean;
+}) {
+  Object.defineProperty(window, 'navigator', {
+    configurable: true,
+    writable: true,
+    value: {
+      ...originalNavigator,
+      hardwareConcurrency: overrides.hardwareConcurrency ?? 8,
+      deviceMemory: overrides.deviceMemory ?? 8,
+      connection: { saveData: overrides.saveData ?? false },
+    },
+  });
+}
+
+function mockProbeCanvas(mode: 'webgl2' | 'webgl' | 'none' | 'throw') {
+  const loseContext = vi.fn();
+  const glMock = {
+    getExtension: vi.fn(() => ({ loseContext })),
+  };
+  const origCreateElement = document.createElement.bind(document);
+  const spy = vi.spyOn(document, 'createElement').mockImplementation((tagName: string, options?: ElementCreationOptions) => {
+    const el = origCreateElement(tagName, options);
+    if (tagName.toLowerCase() === 'canvas') {
+      Object.defineProperty(el, 'getContext', {
+        configurable: true,
+        value: vi.fn((contextId: string) => {
+          if (mode === 'throw') {
+            throw new Error('WebGL unavailable');
+          }
+          if (mode === 'webgl2' && contextId === 'webgl2') {
+            return glMock;
+          }
+          if (mode === 'webgl' && contextId === 'webgl') {
+            return glMock;
+          }
+          return null;
+        }),
+      });
+    }
+    return el;
+  });
+  return { spy, loseContext };
+}
+
+function createFakeGltf(withAnimation = false) {
+  const tex = new Texture();
+  const texDisposeSpy = vi.spyOn(tex, 'dispose');
+  const mat = new MeshStandardMaterial({ map: tex });
+  const matDisposeSpy = vi.spyOn(mat, 'dispose');
+  const geom = new BoxGeometry(0.4, 0.2, 0.6);
+  const geomDisposeSpy = vi.spyOn(geom, 'dispose');
+  const mesh = new Mesh(geom, mat);
+  const group = new Group();
+  group.add(mesh);
+
+  return {
+    gltf: {
+      scene: group,
+      animations: withAnimation ? [{ name: 'Swim', duration: 1 }] : [],
+    },
+    spies: { texDisposeSpy, matDisposeSpy, geomDisposeSpy },
+  };
+}
+
+function mockSceneLayoutRects(width: number, height: number) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: height });
+
+  const stageEl = document.querySelector<HTMLElement>('.coastal-canvas-stage')!;
+  const canvasEl = document.querySelector<HTMLCanvasElement>('.coastal-canvas')!;
+  const heroEl = document.querySelector<HTMLElement>('#home')!;
+  const catchEl = document.querySelector<HTMLElement>('#catch')!;
+  const catchStage = document.querySelector<HTMLElement>('.catch-stage')!;
+
+  const fullRect = {
+    left: 0,
+    top: 0,
+    right: width,
+    bottom: height,
+    width,
+    height,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  };
+  vi.spyOn(stageEl, 'getBoundingClientRect').mockReturnValue(fullRect);
+  vi.spyOn(canvasEl, 'getBoundingClientRect').mockReturnValue(fullRect);
+  vi.spyOn(heroEl, 'getBoundingClientRect').mockReturnValue(fullRect);
+  vi.spyOn(catchEl, 'getBoundingClientRect').mockReturnValue({
+    ...fullRect,
+    top: height,
+    bottom: height * 1.6,
+    height: height * 0.6,
+    y: height,
+  });
+  vi.spyOn(catchStage, 'getBoundingClientRect').mockReturnValue({
+    left: width >= 768 ? width * 0.52 : 24,
+    top: height * 0.25,
+    right: width - 24,
+    bottom: height * 0.25 + 300,
+    width: width >= 768 ? width * 0.42 : width - 48,
+    height: 300,
+    x: width >= 768 ? width * 0.52 : 24,
+    y: height * 0.25,
+    toJSON: () => ({}),
+  });
+}
+
+beforeEach(() => {
+  document.body.innerHTML = renderPageHtml(site, menu);
+  delete document.documentElement.dataset.sceneState;
+  Object.defineProperty(document, 'hidden', { configurable: true, writable: true, value: false });
+  Object.defineProperty(window, 'devicePixelRatio', { configurable: true, writable: true, value: 1 });
+  mockReducedMotion(false);
+  mockNavigatorCapabilities({ deviceMemory: 8, hardwareConcurrency: 8, saveData: false });
+  mocks.instances.length = 0;
+  mocks.loadAsyncImpl = null;
+  mocks.lastMixerRoot = null;
+  mocks.pmremFromSceneOverride = null;
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  cleanupScene?.();
+  cleanupScene = null;
+  document.body.innerHTML = '';
+  delete document.documentElement.dataset.sceneState;
+  Object.defineProperty(window, 'navigator', {
+    configurable: true,
+    writable: true,
+    value: originalNavigator,
+  });
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: originalMatchMedia,
+  });
+  Object.defineProperty(window, 'devicePixelRatio', {
+    configurable: true,
+    writable: true,
+    value: originalDpr,
+  });
+  Object.defineProperty(window, 'IntersectionObserver', {
+    configurable: true,
+    writable: true,
+    value: originalObserver,
+  });
+  if (originalResizeObserver === undefined) {
+    Reflect.deleteProperty(window, 'ResizeObserver');
+  } else {
+    Object.defineProperty(window, 'ResizeObserver', {
+      configurable: true,
+      writable: true,
+      value: originalResizeObserver,
+    });
+  }
+  if (originalRequestIdleCallback === undefined) {
+    Reflect.deleteProperty(window, 'requestIdleCallback');
+  } else {
+    Object.defineProperty(window, 'requestIdleCallback', {
+      configurable: true,
+      writable: true,
+      value: originalRequestIdleCallback,
+    });
+  }
+  if (originalCancelIdleCallback === undefined) {
+    Reflect.deleteProperty(window, 'cancelIdleCallback');
+  } else {
+    Object.defineProperty(window, 'cancelIdleCallback', {
+      configurable: true,
+      writable: true,
+      value: originalCancelIdleCallback,
+    });
+  }
+  vi.useRealTimers();
+  Reflect.deleteProperty(document, 'readyState');
+  vi.restoreAllMocks();
+});
+
+describe('3D scene eligibility, scroll math, and deferred loader', () => {
+  it('selects static fallback across all five fallback gates and never invokes loadScene', () => {
+    const loadScene = vi.fn(async () => ({
+      mountCoastalScene: vi.fn(async () => ({ destroy: vi.fn() })),
+    }));
+
+    mockReducedMotion(true);
+    mockProbeCanvas('webgl2');
+    expect(evaluate3DEligibility(window, window.navigator, document)).toEqual({
+      eligible: false,
+      reason: 'reduced-motion',
+    });
+    cleanupScene = initCoastalScene(document, window, loadScene);
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+    expect(loadScene).not.toHaveBeenCalled();
+    cleanupScene();
+
+    mockReducedMotion(false);
+    mockNavigatorCapabilities({ saveData: true, deviceMemory: 8, hardwareConcurrency: 8 });
+    expect(evaluate3DEligibility(window, window.navigator, document)).toEqual({
+      eligible: false,
+      reason: 'save-data',
+    });
+    cleanupScene = initCoastalScene(document, window, loadScene);
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+    expect(loadScene).not.toHaveBeenCalled();
+    cleanupScene();
+
+    for (const mem of [2, 1]) {
+      mockNavigatorCapabilities({ saveData: false, deviceMemory: mem, hardwareConcurrency: 8 });
+      expect(evaluate3DEligibility(window, window.navigator, document)).toEqual({
+        eligible: false,
+        reason: 'low-memory',
+      });
+    }
+
+    for (const cores of [4, 2]) {
+      mockNavigatorCapabilities({ saveData: false, deviceMemory: 8, hardwareConcurrency: cores });
+      expect(evaluate3DEligibility(window, window.navigator, document)).toEqual({
+        eligible: false,
+        reason: 'low-cores',
+      });
+    }
+
+    mockNavigatorCapabilities({ saveData: false, deviceMemory: 4, hardwareConcurrency: 6 });
+    mockProbeCanvas('none');
+    expect(evaluate3DEligibility(window, window.navigator, document)).toEqual({
+      eligible: false,
+      reason: 'no-webgl',
+    });
+
+    vi.restoreAllMocks();
+    mockReducedMotion(false);
+    mockProbeCanvas('throw');
+    expect(evaluate3DEligibility(window, window.navigator, document)).toEqual({
+      eligible: false,
+      reason: 'no-webgl',
+    });
+
+    vi.restoreAllMocks();
+    mockReducedMotion(false);
+    const { loseContext } = mockProbeCanvas('webgl2');
+    expect(evaluate3DEligibility(window, window.navigator, document)).toEqual({
+      eligible: true,
+    });
+    expect(loseContext).toHaveBeenCalledTimes(1);
+    expect(loadScene).not.toHaveBeenCalled();
+  });
+
+  it('defers dynamic scene loading until window load AND hero settlement (never requestIdleCallback), post-load fallback timeout, or first scroll', async () => {
+    vi.useFakeTimers();
+    mockProbeCanvas('webgl2');
+
+    const idleSpy = vi.fn(() => 42);
+    Object.defineProperty(window, 'requestIdleCallback', {
+      configurable: true,
+      writable: true,
+      value: idleSpy,
+    });
+    Object.defineProperty(document, 'readyState', {
+      configurable: true,
+      value: 'interactive',
+    });
+
+    const mountSpy = vi.fn(async () => {
+      document.documentElement.dataset.sceneState = 'active';
+      return { destroy: vi.fn() };
+    });
+    const loadScene = vi.fn(async () => ({ mountCoastalScene: mountSpy }));
+
+    cleanupScene = initCoastalScene(document, window, loadScene);
+    expect(document.documentElement.dataset.sceneState).toBe('loading');
+    expect(idleSpy).not.toHaveBeenCalled();
+    expect(loadScene).not.toHaveBeenCalled();
+
+    // 1. Even after 5s and hero settlement before window.load, scene does not load early
+    vi.advanceTimersByTime(5000);
+    const heroActions = document.querySelector<HTMLElement>('.hero-actions')!;
+    const heroEnterEnd = new Event('animationend', { bubbles: true }) as AnimationEvent;
+    Object.defineProperty(heroEnterEnd, 'animationName', { value: 'hero-enter' });
+    heroActions.dispatchEvent(heroEnterEnd);
+    expect(loadScene).not.toHaveBeenCalled();
+
+    // 2. Firing window load after hero settlement triggers after one paint frame (rAF + setTimeout 0)
+    fireEvent(window, new Event('load'));
+    expect(loadScene).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(20);
+    await vi.waitFor(() => expect(mountSpy).toHaveBeenCalledTimes(1));
+    fireEvent.scroll(window);
+    expect(loadScene).toHaveBeenCalledTimes(1);
+    cleanupScene();
+
+    // 3. When window.load completes before hero settles, wait for settlement or 1500ms fallback
+    document.body.innerHTML = renderPageHtml(site, menu);
+    Object.defineProperty(document, 'readyState', {
+      configurable: true,
+      value: 'interactive',
+    });
+    const loadBeforeSettleSpy = vi.fn();
+    const cancelLoadBeforeSettle = scheduleDeferredSceneLoad(window, loadBeforeSettleSpy, 1500, document);
+    fireEvent(window, new Event('load'));
+    vi.advanceTimersByTime(50);
+    expect(loadBeforeSettleSpy).not.toHaveBeenCalled();
+    document.querySelector('#home')!.dispatchEvent(new Event('coastal:hero-settled'));
+    vi.advanceTimersByTime(20);
+    expect(loadBeforeSettleSpy).toHaveBeenCalledTimes(1);
+    expect(idleSpy).not.toHaveBeenCalled();
+    cancelLoadBeforeSettle();
+
+    // 4. Post-load fallback timeout fires at 1500ms when animations never emit animationend
+    document.body.innerHTML = renderPageHtml(site, menu);
+    Object.defineProperty(document, 'readyState', {
+      configurable: true,
+      value: 'complete',
+    });
+    const timeoutTrigger = vi.fn();
+    const cancelTimeout = scheduleDeferredSceneLoad(window, timeoutTrigger, 1500, document);
+    vi.advanceTimersByTime(1499);
+    expect(timeoutTrigger).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(timeoutTrigger).toHaveBeenCalledTimes(1);
+    cancelTimeout();
+
+    // 5. First scroll triggers immediately (at most once) and cancels pending timers
+    document.body.innerHTML = renderPageHtml(site, menu);
+    Object.defineProperty(document, 'readyState', {
+      configurable: true,
+      value: 'interactive',
+    });
+    const scrollTrigger = vi.fn();
+    const cancelScroll = scheduleDeferredSceneLoad(window, scrollTrigger, 1500, document);
+    fireEvent.scroll(window);
+    expect(scrollTrigger).toHaveBeenCalledTimes(1);
+    fireEvent(window, new Event('load'));
+    vi.advanceTimersByTime(2000);
+    expect(scrollTrigger).toHaveBeenCalledTimes(1);
+    cancelScroll();
+
+    // 6. Cleanup before load/settlement prevents callback from firing
+    document.body.innerHTML = renderPageHtml(site, menu);
+    Object.defineProperty(document, 'readyState', {
+      configurable: true,
+      value: 'interactive',
+    });
+    const cancelledTrigger = vi.fn();
+    const cancelEarly = scheduleDeferredSceneLoad(window, cancelledTrigger, 1500, document);
+    cancelEarly();
+    fireEvent(window, new Event('load'));
+    document.querySelector('#home')!.dispatchEvent(new Event('coastal:hero-settled'));
+    vi.advanceTimersByTime(2000);
+    fireEvent.scroll(window);
+    expect(cancelledTrigger).not.toHaveBeenCalled();
+  });
+
+  it('maps scroll progress deterministically across [0, 1], clamps out-of-range values, and handles invalid spans', () => {
+    expect(computeStoryScrollProgress(800, 800, 80)).toBe(0);
+    expect(computeStoryScrollProgress(800, 1100, 80)).toBe(0);
+    expect(computeStoryScrollProgress(800, 440, 80)).toBeCloseTo(0.5, 6);
+    expect(computeStoryScrollProgress(800, 80, 80)).toBe(1);
+    expect(computeStoryScrollProgress(800, -500, 80)).toBe(1);
+
+    const forward = computeStoryScrollProgress(844, 500, 80);
+    const reverse = computeStoryScrollProgress(844, 500, 80);
+    expect(reverse).toBe(forward);
+
+    expect(computeStoryScrollProgress(Number.NaN, 100, 80)).toBe(0);
+    expect(computeStoryScrollProgress(80, 80, 80)).toBe(1);
+    expect(computeStoryScrollProgress(80, 120, 80)).toBe(0);
+
+    // Minified CSS durations ("1.5s", "20s") and millisecond values ("1500ms", "20000ms")
+    expect(parseCssDurationMs('1.5s', 500)).toBe(1500);
+    expect(parseCssDurationMs('20s', 500)).toBe(20000);
+    expect(parseCssDurationMs('1500ms', 500)).toBe(1500);
+    expect(parseCssDurationMs('20000ms', 500)).toBe(20000);
+    expect(parseCssDurationMs('.52s', 500)).toBe(520);
+    expect(parseCssDurationMs('', 20000)).toBe(20000);
+    expect(parseCssDurationMs('-5s', 20000)).toBe(20000);
+  });
+
+  it('cancels pending deferred load and tears down active scene on live prefers-reduced-motion change', async () => {
+    vi.useFakeTimers();
+    const media = mockReducedMotion(false);
+    mockProbeCanvas('webgl2');
+    Reflect.deleteProperty(window, 'requestIdleCallback');
+
+    const loadBefore = vi.fn(async (): Promise<CoastalSceneModule> => ({
+      mountCoastalScene: vi.fn(async () => ({ destroy: vi.fn() })),
+    }));
+    cleanupScene = initCoastalScene(document, window, loadBefore);
+    media.setMatches(true);
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+    vi.advanceTimersByTime(2000);
+    expect(loadBefore).not.toHaveBeenCalled();
+    cleanupScene();
+
+    media.setMatches(false);
+    const controller: CoastalSceneController = { destroy: vi.fn() };
+    const loadAfter = vi.fn(async (): Promise<CoastalSceneModule> => ({
+      mountCoastalScene: vi.fn(async () => {
+        document.documentElement.dataset.sceneState = 'active';
+        return controller;
+      }),
+    }));
+    cleanupScene = initCoastalScene(document, window, loadAfter);
+    vi.advanceTimersByTime(1500);
+    await vi.waitFor(() => expect(document.documentElement.dataset.sceneState).toBe('active'));
+
+    media.setMatches(true);
+    expect(controller.destroy).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+  });
+
+  it('catches deferred import or mount failures cleanly and reverts to static fallback', async () => {
+    vi.useFakeTimers();
+    mockProbeCanvas('webgl2');
+    Reflect.deleteProperty(window, 'requestIdleCallback');
+
+    const loadFailing = vi.fn(async () => {
+      throw new Error('Network 404');
+    });
+
+    cleanupScene = initCoastalScene(document, window, loadFailing);
+    vi.advanceTimersByTime(1500);
+    await vi.waitFor(() => expect(document.documentElement.dataset.sceneState).toBe('fallback'));
+  });
+});
+
+describe('coastal Three.js scene lifecycle, projection, pause/resume, and disposal', () => {
+  it('caps DPR at 2, configures ACES/SRGB/PCFShadowMap, compiles async before active, and cleans up RoomEnvironment/PMREM', async () => {
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, writable: true, value: 3 });
+    mockSceneLayoutRects(1280, 800);
+
+    const assets = {
+      '/models/sea-bream.glb': createFakeGltf(true),
+      '/models/ceramic-plate.glb': createFakeGltf(false),
+      '/models/ocean-surface.glb': createFakeGltf(false),
+    };
+    mocks.loadAsyncImpl = async (url) => assets[url as keyof typeof assets].gltf;
+
+    const controller = await mountCoastalScene(document, window);
+    expect(controller).not.toBeNull();
+
+    const renderer = mocks.instances[0];
+    expect(renderer.setPixelRatio).toHaveBeenCalledWith(2);
+    expect(renderer.toneMapping).toBe(ACESFilmicToneMapping);
+    expect(renderer.outputColorSpace).toBe(SRGBColorSpace);
+    expect(renderer.shadowMap.enabled).toBe(true);
+    expect(renderer.shadowMap.type).toBe(PCFShadowMap);
+    expect(mocks.setMeshoptDecoder).toHaveBeenCalledTimes(1);
+    expect(mocks.roomDispose).toHaveBeenCalledTimes(1);
+    expect(mocks.pmremDispose).toHaveBeenCalledTimes(1);
+    expect(renderer.compileAsync).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.dataset.sceneState).toBe('active');
+    expect(renderer.setAnimationLoop).toHaveBeenCalledTimes(1);
+    expect(mocks.actionPlay).toHaveBeenCalledTimes(1);
+
+    // Execute one animation frame and confirm zero errors + render call
+    const loopFn = renderer.setAnimationLoop.mock.calls[0][0] as () => void;
+    loopFn();
+    expect(renderer.render).toHaveBeenCalledTimes(1);
+    expect(mocks.mixerUpdate).toHaveBeenCalledTimes(1);
+
+    controller?.destroy();
+    expect(renderer.setAnimationLoop).toHaveBeenLastCalledWith(null);
+    expect(mocks.mixerStopAllAction).toHaveBeenCalledTimes(1);
+    expect(mocks.lastMixerRoot).toBeInstanceOf(Group);
+    expect(mocks.mixerUncacheRoot).toHaveBeenCalledTimes(1);
+    expect(mocks.mixerUncacheRoot).toHaveBeenCalledWith(mocks.lastMixerRoot);
+    expect(mocks.timerDispose).toHaveBeenCalledTimes(1);
+    expect(mocks.envTextureDispose).toHaveBeenCalledTimes(1);
+    expect(mocks.envRenderTargetDispose).toHaveBeenCalledTimes(1);
+    expect(assets['/models/ceramic-plate.glb'].spies.geomDisposeSpy).toHaveBeenCalled();
+    expect(assets['/models/ceramic-plate.glb'].spies.matDisposeSpy).toHaveBeenCalled();
+    expect(assets['/models/ceramic-plate.glb'].spies.texDisposeSpy).toHaveBeenCalled();
+    expect(renderer.dispose).toHaveBeenCalledTimes(1);
+    expect(renderer.forceContextLoss).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('canvas.coastal-canvas')).toBeNull();
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+  });
+
+  it('pauses animation loop when off-screen or document.hidden and resumes once without duplicate loops', async () => {
+    mockSceneLayoutRects(1280, 800);
+    let ioCallback: IntersectionObserverCallback = () => {};
+    class MockIO implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = '';
+      readonly thresholds = [];
+      constructor(cb: IntersectionObserverCallback) {
+        ioCallback = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+    }
+    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: MockIO });
+
+    mocks.loadAsyncImpl = async () => createFakeGltf(false).gltf;
+    const controller = await mountCoastalScene(document, window);
+    const renderer = mocks.instances[0];
+    const storyBand = document.querySelector('.coastal-story-band')!;
+
+    expect(renderer.setAnimationLoop).toHaveBeenCalledTimes(1);
+
+    // Scroll off-screen -> pauses loop
+    ioCallback(
+      [{ target: storyBand, isIntersecting: false } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    );
+    expect(renderer.setAnimationLoop).toHaveBeenLastCalledWith(null);
+
+    // Tab becomes visible while still off-screen -> remains paused
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    fireEvent(document, new Event('visibilitychange'));
+    expect(renderer.setAnimationLoop).toHaveBeenCalledTimes(2);
+
+    // Re-enter viewport -> starts loop once
+    ioCallback(
+      [{ target: storyBand, isIntersecting: true } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    );
+    expect(renderer.setAnimationLoop).toHaveBeenCalledTimes(3);
+    expect(typeof renderer.setAnimationLoop.mock.calls[2][0]).toBe('function');
+
+    // Duplicate intersection event does not spawn a second loop
+    ioCallback(
+      [{ target: storyBand, isIntersecting: true } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    );
+    expect(renderer.setAnimationLoop).toHaveBeenCalledTimes(3);
+
+    // Hide tab -> pauses loop; unhide -> resumes once
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    fireEvent(document, new Event('visibilitychange'));
+    expect(renderer.setAnimationLoop).toHaveBeenLastCalledWith(null);
+
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    fireEvent(document, new Event('visibilitychange'));
+    expect(renderer.setAnimationLoop).toHaveBeenCalledTimes(5);
+
+    controller?.destroy();
+  });
+
+  it('recalculates projection and renderer size across 375, 390, 768, and 1280 px viewports', async () => {
+    let roCallback: (() => void) | undefined;
+    class MockResizeObserver {
+      constructor(cb: () => void) {
+        roCallback = cb;
+      }
+      observe() {}
+      disconnect() {}
+    }
+    Object.defineProperty(window, 'ResizeObserver', {
+      configurable: true,
+      writable: true,
+      value: MockResizeObserver,
+    });
+
+    mockSceneLayoutRects(375, 812);
+    mocks.loadAsyncImpl = async () => createFakeGltf(false).gltf;
+    const controller = await mountCoastalScene(document, window);
+    const renderer = mocks.instances[0];
+
+    const out = new Vector3();
+    for (const [w, h] of [
+      [375, 812],
+      [390, 844],
+      [768, 1024],
+      [1280, 800],
+    ]) {
+      mockSceneLayoutRects(w, h);
+      (roCallback as (() => void) | undefined)?.();
+      expect(renderer.setSize).toHaveBeenCalledWith(w, h, false);
+
+      const cam = new PerspectiveCamera(38, w / h, 0.1, 45);
+      cam.position.set(0, 0.15, 5.0);
+      const canvasRect = { left: 0, top: 0, width: w, height: h };
+      const stageRect = document.querySelector('.catch-stage')!.getBoundingClientRect();
+      projectStageCenterToWorld(stageRect, canvasRect, cam, out);
+      expect(Number.isFinite(out.x)).toBe(true);
+      expect(Number.isFinite(out.y)).toBe(true);
+      expect(out.z).toBeCloseTo(0, 5);
+    }
+
+    controller?.destroy();
+  });
+
+  it('handles GLB rejection, 20s load timeout abort, and webglcontextlost cleanly with static fallback', async () => {
+    // 1. GLB 404 / rejection
+    mockSceneLayoutRects(1280, 800);
+    mocks.loadAsyncImpl = async () => {
+      throw new Error('404 Not Found');
+    };
+    const failedController = await mountCoastalScene(document, window);
+    expect(failedController).toBeNull();
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+    expect(document.querySelector('canvas.coastal-canvas')).toBeNull();
+
+    // 2. 20s timeout abort via LoadingManager.abort()
+    vi.useFakeTimers();
+    document.body.innerHTML = renderPageHtml(site, menu);
+    mockSceneLayoutRects(1280, 800);
+    mocks.loadAsyncImpl = (_url, manager) =>
+      new Promise((_resolve, reject) => {
+        const origAbort = manager.abort;
+        manager.abort = () => {
+          origAbort();
+          reject(new Error('Aborted'));
+        };
+      });
+    const pending = mountCoastalScene(document, window);
+    vi.advanceTimersByTime(20000);
+    const timedOutController = await pending;
+    expect(timedOutController).toBeNull();
+    expect(mocks.loadingManagerAbort).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+
+    // 3. webglcontextlost recovery
+    vi.useRealTimers();
+    document.body.innerHTML = renderPageHtml(site, menu);
+    mockSceneLayoutRects(1280, 800);
+    mocks.loadAsyncImpl = async () => createFakeGltf(false).gltf;
+    await mountCoastalScene(document, window);
+    const canvas = document.querySelector('canvas.coastal-canvas')!;
+    const lostEvent = new Event('webglcontextlost', { cancelable: true });
+    canvas.dispatchEvent(lostEvent);
+    expect(lostEvent.defaultPrevented).toBe(true);
+    expect(document.querySelector('canvas.coastal-canvas')).toBeNull();
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+  });
+
+  it('uses geometry-local bounds for quantized GLBs, consistent view-space Fresnel before opaque_fragment, and scaled swim amplitude', async () => {
+    mockSceneLayoutRects(1280, 800);
+
+    const fishGeom = new BoxGeometry(0.508, 0.891, 2.0);
+    const fishMat = new MeshStandardMaterial();
+    const fishMesh = new Mesh(fishGeom, fishMat);
+    fishMesh.scale.setScalar(0.22447);
+    const fishRoot = new Group();
+    fishRoot.add(fishMesh);
+
+    const oceanGeom = new BoxGeometry(2.0, 0.1, 2.0);
+    const oceanMat = new MeshStandardMaterial();
+    const oceanMesh = new Mesh(oceanGeom, oceanMat);
+    oceanMesh.scale.setScalar(0.01964);
+    const oceanRoot = new Group();
+    oceanRoot.add(oceanMesh);
+
+    const plateFake = createFakeGltf(false);
+
+    mocks.loadAsyncImpl = async (url) => {
+      if (url === '/models/sea-bream.glb') {
+        return { scene: fishRoot, animations: [] };
+      }
+      if (url === '/models/ocean-surface.glb') {
+        return { scene: oceanRoot, animations: [] };
+      }
+      return plateFake.gltf;
+    };
+
+    const controller = await mountCoastalScene(document, window);
+    expect(controller).not.toBeNull();
+
+    // 1. Fish swim shader receives geometry-local Z bounds [-1, +1] and scaled uSwimAmp
+    expect(fishMesh.frustumCulled).toBe(false);
+    expect(fishMesh.material).toBeInstanceOf(MeshPhysicalMaterial);
+
+    const fishShader = {
+      defines: {},
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: '#include <common>\nvoid main() {\n#include <begin_vertex>\n}',
+      fragmentShader: '#include <common>\nvoid main() {}',
+    };
+    const fishCompiledMat = fishMesh.material as MeshPhysicalMaterial;
+    fishCompiledMat.onBeforeCompile(
+      fishShader as unknown as WebGLProgramParametersWithUniforms,
+      {} as WebGLRenderer,
+    );
+
+    expect(fishShader.uniforms.uMinZ.value).toBeCloseTo(-1.0, 5);
+    expect(fishShader.uniforms.uSpanZ.value).toBeCloseTo(2.0, 5);
+    expect(fishShader.uniforms.uSwimAmp.value).toBeCloseTo(0.28, 5);
+
+    // Run one frame at p = 0 and verify uSwimAmp keeps geometry-space scaling (not unscaled 0.14)
+    const renderer = mocks.instances[0];
+    const loopFn = renderer.setAnimationLoop.mock.calls[0][0] as () => void;
+    loopFn();
+    expect(fishShader.uniforms.uSwimAmp.value).toBeCloseTo(0.28, 5);
+
+    // 2. Ocean shader receives geometry-local XZ bounds [-1, +1] (not Box3().setFromObject ~0.039)
+    expect(oceanMesh.frustumCulled).toBe(false);
+    const oceanShader = {
+      defines: {},
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader:
+        '#include <common>\nvoid main() {\n#include <begin_vertex>\n#include <worldpos_vertex>\n}',
+      fragmentShader: [
+        '#include <common>',
+        'void main() {',
+        '  vec3 outgoingLight = vec3(0.0);',
+        '  vec4 diffuseColor = vec4(1.0);',
+        '  #include <opaque_fragment>',
+        '  #include <tonemapping_fragment>',
+        '  #include <colorspace_fragment>',
+        '  #include <dithering_fragment>',
+        '}',
+      ].join('\n'),
+    };
+    const oceanCompiledMat = oceanMesh.material as MeshStandardMaterial;
+    oceanCompiledMat.onBeforeCompile(
+      oceanShader as unknown as WebGLProgramParametersWithUniforms,
+      {} as WebGLRenderer,
+    );
+
+    expect((oceanShader.uniforms.uPatchMinXZ.value as { x: number; y: number }).x).toBeCloseTo(-1.0, 5);
+    expect((oceanShader.uniforms.uPatchMinXZ.value as { x: number; y: number }).y).toBeCloseTo(-1.0, 5);
+    expect((oceanShader.uniforms.uPatchSizeXZ.value as { x: number; y: number }).x).toBeCloseTo(2.0, 5);
+    expect((oceanShader.uniforms.uPatchSizeXZ.value as { x: number; y: number }).y).toBeCloseTo(2.0, 5);
+
+    // Geometry-local swell amplitude (not 0.00045)
+    expect(oceanShader.vertexShader).not.toContain('0.00045');
+    expect(oceanShader.vertexShader).toContain('swellScale');
+
+    // View-space Fresnel and linear outgoingLight/diffuseColor.a injected BEFORE #include <opaque_fragment>
+    const fresnelIndex = oceanShader.fragmentShader.indexOf('fresnelTerm');
+    const opaqueIndex = oceanShader.fragmentShader.indexOf('#include <opaque_fragment>');
+    const tonemapIndex = oceanShader.fragmentShader.indexOf('#include <tonemapping_fragment>');
+    expect(fresnelIndex).toBeGreaterThan(-1);
+    expect(opaqueIndex).toBeGreaterThan(fresnelIndex);
+    expect(tonemapIndex).toBeGreaterThan(opaqueIndex);
+    expect(oceanShader.fragmentShader).toContain('normalize(normal)');
+    expect(oceanShader.fragmentShader).toContain('normalize(vViewPosition)');
+    expect(oceanShader.fragmentShader).toContain('outgoingLight = mix(outgoingLight, uFresnelColor');
+    expect(oceanShader.fragmentShader).toContain('diffuseColor.a *= uWaterOpacity * edgeFadeX * edgeFadeZ');
+    expect(oceanShader.fragmentShader).not.toContain('cameraPosition - vOceanWorldPos');
+    expect(oceanShader.fragmentShader).not.toContain('vNormal');
+    expect(oceanShader.fragmentShader).not.toContain('gl_FragColor');
+
+    controller?.destroy();
+  });
+
+  it('parses rgba() CSS color tokens, tears down partial initialization on error, and aborts in-flight loads on reduced motion', async () => {
+    // 1. rgba() -> rgb() token parsing in readSceneTokens
+    const styleSpy = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      getPropertyValue: (prop: string) =>
+        prop === '--color-sea-caustic' ? 'rgba(10, 20, 30, 0.5)' : '',
+    } as CSSStyleDeclaration);
+    const parsedTokens = readSceneTokens(document, window);
+    expect(parsedTokens.seaCaustic).toBe('rgb(10, 20, 30)');
+    styleSpy.mockRestore();
+
+    // 2. Partial initialization failure (e.g., PMREMGenerator throws) disposes renderer and removes canvas
+    mockSceneLayoutRects(1280, 800);
+    mocks.pmremFromSceneOverride = () => {
+      throw new Error('PMREM failed');
+    };
+    const partialResult = await mountCoastalScene(document, window);
+    expect(partialResult).toBeNull();
+    expect(mocks.instances[0].dispose).toHaveBeenCalledTimes(1);
+    expect(mocks.instances[0].forceContextLoss).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('canvas.coastal-canvas')).toBeNull();
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+    mocks.pmremFromSceneOverride = null;
+
+    // 3. Toggling prefers-reduced-motion: reduce mid-load aborts LoadingManager and stays in fallback
+    vi.useFakeTimers();
+    document.body.innerHTML = renderPageHtml(site, menu);
+    mockSceneLayoutRects(1280, 800);
+    const media = mockReducedMotion(false);
+    mockProbeCanvas('webgl2');
+    Reflect.deleteProperty(window, 'requestIdleCallback');
+
+    let rejectPendingLoad: ((err: Error) => void) | null = null;
+    mocks.loadAsyncImpl = (_url, manager) =>
+      new Promise((_resolve, reject) => {
+        rejectPendingLoad = reject;
+        const origAbort = manager.abort;
+        manager.abort = () => {
+          origAbort();
+          reject(new Error('Aborted by reduced motion'));
+        };
+      });
+
+    cleanupScene = initCoastalScene(document, window, async () => ({
+      mountCoastalScene,
+    }));
+
+    vi.advanceTimersByTime(1500);
+    await vi.waitFor(() => expect(rejectPendingLoad).not.toBeNull());
+
+    media.setMatches(true);
+    await vi.waitFor(() => expect(mocks.loadingManagerAbort).toHaveBeenCalledTimes(1));
+    expect(document.documentElement.dataset.sceneState).toBe('fallback');
+  });
+});

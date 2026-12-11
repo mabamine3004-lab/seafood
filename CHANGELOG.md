@@ -4,6 +4,27 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+WI-4 immersive 3D coastal redesign, targeting version `2.0.0` (see `docs/factory/WI-4/07-release-notes.md` and `docs/factory/WI-4/04-implementation.md`), replacing the WI-2 inline-SVG sea-to-plate story with a real-time Three.js WebGL experience built from Meshy 3D assets and the v2.0.0 coastal design system (`DESIGN.md`).
+
+### Added
+
+- Real-time Three.js sea-to-plate 3D scene (`src/client/scene/coastalScene.ts`) rendered inside a single shared sticky WebGL `<canvas>` across `.coastal-story-band` (`#home` + `#catch`), projecting `.catch-stage` DOM bounds into world space with `ACESFilmicToneMapping`, `SRGBColorSpace`, `RoomEnvironment` PMREM + 3-light coastal rig, GPU spine-to-tail swim shader, and Fresnel/caustic ocean refraction.
+- Three optimised Meshy-generated GLB models under `public/models/` (`sea-bream.glb`, `ceramic-plate.glb`, `ocean-surface.glb`) compressed with `@gltf-transform/cli` (`EXT_meshopt_compression` + `EXT_texture_webp`, `166,785 B` fish / `398,004 B` total gzipped) with full task provenance in `public/models/README.md`.
+- Synchronous 3D capability gating, deterministic scroll-progress math, and post-load & hero-settlement (with `1500ms` post-load fallback) or first-scroll deferred dynamic loading (`src/client/sceneEligibility.ts`) excluding `three` and `MeshoptDecoder` from the initial entry JS bundle and gracefully handling `prefers-reduced-motion`, Save-Data, low memory/cores, missing WebGL, `20s` load abort, and `webglcontextlost`.
+- Same-scene static plated-fish fallback imagery (`public/images/plated-catch-fallback.avif` and `.webp`, `1200×900`) rendered from the live 3D scene for fallback and reduced-motion visitors.
+- v2.0.0 coastal editorial tokens (`--color-primary-deep`, `--color-accent-sea`, `--color-sea-*`, `--color-light-*`, `--motion-scene-*`, `84px` max hero scale) in `DESIGN.md` and `src/styles/tokens.css`, plus `tests/scene.test.ts` coverage.
+
+### Changed
+
+- Redesigned `src/render/page.ts` and `src/styles/main.css` around `.coastal-story-band`, directional hero scrims, and `.catch-stage` while preserving Menu, About, Reservations, Visit us, navigation, mobile drawer, SEO/JSON-LD, and one-shot scroll reveals.
+- Refactored `src/client/motion.ts` to retain hero entrance settlement and clipped About scroll depth without SVG fish/wave drivers.
+
+### Removed
+
+- Deprecated WI-2 inline-SVG fish and wave story markup, CSS keyframes/timelines (`.story-fish`, `.story-fish-static`, `.hero-wave-svg`, `.hero-coastal-layer`, `.hero-wave-band`, `.catch-image-frame`), and SVG route/wave motion drivers.
+
+## [1.1.0] - WI-2 baseline
+
 WI-2 animation enhancements, targeting version `1.1.0` (see `docs/factory/WI-2/07-release-notes.md`). No new runtime dependencies; all motion is compositor-only and fully respects `prefers-reduced-motion`.
 
 ### Added

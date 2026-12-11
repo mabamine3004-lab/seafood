@@ -353,7 +353,7 @@ describe('navigation and reveal behavior', () => {
         document.querySelector<HTMLElement>('.catch-copy.reveal')?.style.getPropertyValue('--reveal-index'),
       ).toBe('0');
       expect(
-        document.querySelector<HTMLElement>('.catch-image-frame.reveal')?.style.getPropertyValue('--reveal-index'),
+        document.querySelector<HTMLElement>('.catch-stage.reveal')?.style.getPropertyValue('--reveal-index'),
       ).toBe('1');
       expect(
         document.querySelector<HTMLElement>('#menu-title.reveal')?.style.getPropertyValue('--reveal-index'),

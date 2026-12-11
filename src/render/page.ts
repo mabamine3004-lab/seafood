@@ -54,32 +54,6 @@ function renderNavigationLinks(): string {
     .join('');
 }
 
-function renderHeroWaveSvg(): string {
-  return `<svg class="hero-wave-svg" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-    <path d="M0 28 C180 12 360 36 540 22 C720 8 900 34 1080 20 C1260 6 1360 24 1440 16 L1440 48 L0 48 Z" fill="var(--color-wave-crest)" />
-    <path d="M0 36 C240 22 480 42 720 30 C960 18 1200 38 1440 28 L1440 48 L0 48 Z" fill="var(--color-wave-crest)" opacity="0.7" />
-  </svg>`;
-}
-
-function renderStoryFishSvg(): string {
-  return `<svg class="story-fish" viewBox="0 0 96 44" aria-hidden="true" focusable="false">
-    <path d="M22 22 C33 9 54 7 72 18 L88 8 L83 22 L88 36 L72 26 C54 37 33 35 22 22 Z" fill="var(--color-on-primary)" stroke="var(--color-primary)" stroke-width="2" stroke-linejoin="round" />
-    <path d="M44 12 C51 6 59 6 65 13" fill="none" stroke="var(--color-tertiary-light)" stroke-width="2.2" stroke-linecap="round" />
-    <path d="M46 24 C53 27 59 27 65 24" fill="none" stroke="var(--color-tertiary-light)" stroke-width="2" stroke-linecap="round" />
-    <circle cx="33" cy="20" r="2.2" fill="var(--color-primary)" />
-  </svg>`;
-}
-
-function renderStaticPlateFishSvg(): string {
-  return `<svg class="story-fish-static" viewBox="0 0 96 52" aria-hidden="true" focusable="false">
-    <ellipse cx="48" cy="34" rx="40" ry="12" fill="var(--color-primary)" fill-opacity="0.72" stroke="var(--color-tertiary-light)" stroke-width="1.6" />
-    <ellipse cx="48" cy="34" rx="30" ry="8" fill="none" stroke="var(--color-on-primary)" stroke-opacity="0.36" stroke-width="1" />
-    <path d="M22 24 C33 11 54 9 72 20 L86 11 L82 24 L86 37 L72 28 C54 39 33 37 22 24 Z" fill="var(--color-on-primary)" stroke="var(--color-primary)" stroke-width="2" stroke-linejoin="round" />
-    <path d="M44 14 C51 8 59 8 65 15" fill="none" stroke="var(--color-tertiary-light)" stroke-width="2.2" stroke-linecap="round" />
-    <circle cx="33" cy="22" r="2.2" fill="var(--color-primary)" />
-  </svg>`;
-}
-
 function renderMenuItem(item: MenuItem): string {
   const tags = item.tags?.length
     ? `<p class="dish-tags">${item.tags.map((tag) => escapeHtml(tagLabels[tag] ?? tag)).join(' · ')}</p>`
@@ -204,40 +178,39 @@ export function renderPageHtml(site: SiteConfig, menu: MenuData): string {
       </div>
     </header>
     <main>
-      <section id="home" class="hero" aria-labelledby="main-content">
-        ${renderImage(site.hero, 'hero-image', '100vw', true)}
-        <div class="hero-coastal-layer" aria-hidden="true">
-          <div class="hero-wave-band">${renderHeroWaveSvg()}</div>
+      <div class="coastal-story-band">
+        <div class="coastal-canvas-stage" aria-hidden="true">
+          <canvas class="coastal-canvas" aria-hidden="true"></canvas>
         </div>
-        <div class="container hero-content">
-          <h1 id="main-content" tabindex="-1">${restaurantName}</h1>
-          <p class="hero-tagline">${escapeHtml(site.tagline)}</p>
-          <div class="hero-actions">
-            <a class="button button-primary" href="#reservations">${escapeHtml(site.hero.primaryCtaLabel)}</a>
-            <a class="button button-secondary" href="#menu">${escapeHtml(site.hero.secondaryCtaLabel)}</a>
+        <section id="home" class="hero" aria-labelledby="main-content">
+          ${renderImage(site.hero, 'hero-image', '100vw', true)}
+          <div class="container hero-content">
+            <h1 id="main-content" tabindex="-1">${restaurantName}</h1>
+            <p class="hero-tagline">${escapeHtml(site.tagline)}</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="#reservations">${escapeHtml(site.hero.primaryCtaLabel)}</a>
+              <a class="button button-secondary" href="#menu">${escapeHtml(site.hero.secondaryCtaLabel)}</a>
+            </div>
           </div>
-        </div>
-      </section>
-      <section id="catch" class="catch-section" aria-labelledby="catch-title">
-        <div class="container catch-grid" data-reveal-group>
-          <div class="catch-copy reveal">
-            <h2 id="catch-title">${escapeHtml(menu.catchOfTheDay.name)}</h2>
-            <p class="catch-tag">Catch of the day</p>
-            <p class="catch-description">${escapeHtml(menu.catchOfTheDay.description)}</p>
-            <p class="catch-price">${escapeHtml(menu.catchOfTheDay.price)}</p>
-          </div>
-          <div class="catch-media">
-            <div class="catch-image-frame reveal">
-              ${renderImage(menu.catchOfTheDay, 'catch-image', '(min-width: 768px) 50vw, 100vw')}
+        </section>
+        <section id="catch" class="catch-section" aria-labelledby="catch-title">
+          <div class="container catch-grid" data-reveal-group>
+            <div class="catch-copy reveal">
+              <h2 id="catch-title">${escapeHtml(menu.catchOfTheDay.name)}</h2>
+              <p class="catch-tag">Catch of the day</p>
+              <p class="catch-description">${escapeHtml(menu.catchOfTheDay.description)}</p>
+              <p class="catch-price">${escapeHtml(menu.catchOfTheDay.price)}</p>
+            </div>
+            <div class="catch-stage reveal">
+              <picture class="catch-fallback-picture">
+                <source srcset="/images/plated-catch-fallback.avif" type="image/avif" />
+                <img class="catch-fallback-image" src="/images/plated-catch-fallback.webp" width="1200" height="900" style="--image-ratio: 1200 / 900" alt="${escapeHtml(menu.catchOfTheDay.imageAlt)}" loading="lazy" decoding="async" />
+              </picture>
               <span class="catch-shimmer" aria-hidden="true"></span>
             </div>
-            <div class="story-fish-anchor" aria-hidden="true">
-              ${renderStoryFishSvg()}
-              ${renderStaticPlateFishSvg()}
-            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
       <section id="menu" class="section" aria-labelledby="menu-title">
         <div class="container">
           <div class="menu-header" data-reveal-group>

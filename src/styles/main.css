@@ -72,6 +72,7 @@ figure {
 
 .skip-link,
 .site-header,
+.coastal-story-band,
 .hero,
 .catch-section,
 .site-footer {
@@ -271,14 +272,39 @@ section[id] {
 }
 
 
-.hero {
+.coastal-story-band {
   position: relative;
   isolation: isolate;
+  background: var(--color-primary-deep);
+  color: var(--color-on-primary);
+}
+
+.coastal-canvas-stage {
+  position: sticky;
+  inset-block-start: 0;
   z-index: 1;
+  inline-size: 100%;
+  block-size: 100vh;
+  block-size: 100svh;
+  margin-block-end: -100vh;
+  margin-block-end: -100svh;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.coastal-canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hero {
+  position: relative;
   min-block-size: 100vh;
   min-block-size: 100svh;
   overflow: clip;
-  background: var(--color-primary);
   color: var(--color-on-primary);
 }
 
@@ -286,12 +312,14 @@ section[id] {
 .hero::after {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   content: "";
   pointer-events: none;
 }
 
 .hero::before {
+  inset-block-end: auto;
+  block-size: 28%;
   background: linear-gradient(
     to bottom,
     var(--color-primary-scrim),
@@ -301,54 +329,33 @@ section[id] {
 
 .hero::after {
   inset-block-start: auto;
-  block-size: 75%;
+  block-size: 62%;
   background: linear-gradient(
     to top,
-    var(--color-primary-scrim),
+    var(--color-primary-scrim) 28%,
     var(--color-primary-transparent)
   );
 }
 
 .hero-image {
   position: absolute;
-  inset-inline: 0;
-  inset-block: calc(-1 * var(--motion-parallax-sea-bleed));
+  inset: 0;
+  inset-block-start: var(--border-thin);
   z-index: 0;
   inline-size: 100%;
-  block-size: calc(100% + 2 * var(--motion-parallax-sea-bleed));
+  block-size: calc(100% - var(--border-thin));
   aspect-ratio: auto;
   object-fit: cover;
 }
 
-.hero-coastal-layer {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-start: var(--motion-wave-band-top);
-  z-index: 1;
-  block-size: var(--motion-wave-band-height);
-  pointer-events: none;
-}
-
-.hero-wave-band {
-  inline-size: 100%;
-  block-size: 100%;
-  opacity: var(--motion-wave-resting-opacity);
-  transform-origin: center bottom;
-}
-
-.hero-wave-svg {
-  inline-size: 100%;
-  block-size: 100%;
-}
-
 .hero-content {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   display: grid;
   min-block-size: 100vh;
   min-block-size: 100svh;
   align-content: end;
-  padding-block-start: calc(var(--header-height) + var(--space-xl));
+  padding-block-start: max(calc(var(--header-height) + var(--space-xl)), 44svh);
   padding-block-end: var(--space-3xl);
 }
 
@@ -358,8 +365,8 @@ section[id] {
   font-family: var(--font-display);
   font-size: clamp(var(--text-hero-compact), 6vw, var(--text-hero));
   font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-hero);
-  line-height: var(--leading-hero);
+  letter-spacing: var(--tracking-hero-compact);
+  line-height: var(--leading-hero-compact);
 }
 
 .hero-tagline {
@@ -414,13 +421,14 @@ section[id] {
 
 .catch-section {
   position: relative;
-  z-index: 2;
   padding-block: var(--space-3xl);
-  background: var(--color-primary);
+  border-block-start: var(--border-thin) solid var(--color-stage-seam);
   color: var(--color-on-primary);
 }
 
 .catch-grid {
+  position: relative;
+  z-index: 3;
   display: grid;
   align-items: center;
   gap: var(--space-xl);
@@ -460,19 +468,27 @@ section[id] {
   line-height: var(--leading-strong);
 }
 
-.catch-media {
+.catch-stage {
   position: relative;
-}
-
-.catch-image-frame {
-  position: relative;
+  inline-size: 100%;
+  min-block-size: var(--catch-stage-min-height);
+  aspect-ratio: 4 / 3;
   overflow: clip;
   border-radius: var(--radius-xs);
+  background: transparent;
 }
 
-.catch-image {
+.catch-fallback-picture {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: var(--color-primary);
+  opacity: 1;
+}
+
+.catch-fallback-image {
   inline-size: 100%;
-  border-radius: var(--radius-xs);
+  block-size: 100%;
   object-fit: cover;
 }
 
@@ -488,27 +504,6 @@ section[id] {
     var(--color-primary-transparent) 72%
   );
   transform: translate3d(var(--motion-shimmer-start), 0, 0);
-}
-
-.story-fish-anchor {
-  position: absolute;
-  inset-inline-start: var(--motion-fish-plate-x);
-  inset-block-start: var(--motion-fish-plate-y);
-  z-index: 3;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-}
-
-.story-fish {
-  display: none;
-  inline-size: var(--motion-fish-size);
-  block-size: auto;
-}
-
-.story-fish-static {
-  display: block;
-  inline-size: var(--motion-fish-size);
-  block-size: auto;
 }
 
 .menu-grid {
@@ -904,12 +899,10 @@ section[id] {
 
 @keyframes hero-enter {
   from {
-    opacity: 0;
     transform: translate3d(0, var(--motion-hero-entrance-distance), 0);
   }
 
   to {
-    opacity: 1;
     transform: none;
   }
 }
@@ -1008,12 +1001,21 @@ section[id] {
     transform: none;
   }
 
-  :root:is([data-story-driver="css-timeline"], [data-story-driver="raf"]) .story-fish {
-    display: block;
+  .coastal-canvas {
+    transition: opacity var(--motion-scene-fade-in-duration) var(--motion-ease-out);
   }
 
-  :root:is([data-story-driver="css-timeline"], [data-story-driver="raf"]) .story-fish-static {
-    display: none;
+  .catch-fallback-picture {
+    transition: opacity var(--motion-scene-fade-in-duration) var(--motion-ease-out);
+  }
+
+  :root[data-scene-state="active"] .coastal-canvas {
+    opacity: 1;
+  }
+
+  :root[data-scene-state="active"] .catch-fallback-picture {
+    opacity: 0;
+    pointer-events: none;
   }
 
   .reveal-ready .reveal {
@@ -1036,7 +1038,7 @@ section[id] {
     transition: none;
   }
 
-  .catch-image-frame.is-revealed .catch-shimmer {
+  .catch-stage.is-revealed .catch-shimmer {
     animation: catch-shimmer-sweep var(--motion-shimmer-duration) var(--motion-ease-in-out)
       var(--motion-shimmer-delay) 1 both;
   }
@@ -1120,37 +1122,7 @@ section[id] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  @supports ((animation-timeline: view()) and (animation-range: entry 0% entry 100%) and (timeline-scope: --hero-tl)) {
-    @keyframes hero-parallax-sea {
-      from {
-        transform: translate3d(0, 0, 0);
-      }
-
-      to {
-        transform: translate3d(0, var(--motion-parallax-sea-cap), 0);
-      }
-    }
-
-    @keyframes hero-parallax-wave {
-      from {
-        transform: translate3d(0, 0, 0);
-      }
-
-      to {
-        transform: translate3d(0, var(--motion-parallax-wave-cap), 0);
-      }
-    }
-
-    @keyframes hero-parallax-copy {
-      from {
-        transform: translate3d(0, 0, 0);
-      }
-
-      to {
-        transform: translate3d(0, var(--motion-parallax-copy-cap), 0);
-      }
-    }
-
+  @supports ((animation-timeline: view()) and (animation-range: cover 0% cover 100%)) {
     @keyframes about-parallax-primary {
       from {
         transform: translate3d(0, calc(-1 * var(--motion-parallax-about-cap)), 0);
@@ -1171,172 +1143,6 @@ section[id] {
       }
     }
 
-    @keyframes hero-wave-leap {
-      0%,
-      10% {
-        opacity: var(--motion-wave-resting-opacity);
-        transform: none;
-      }
-
-      24% {
-        opacity: var(--motion-wave-leap-opacity);
-        transform: translate3d(0, var(--motion-wave-leap-lift), 0)
-          scaleY(var(--motion-wave-leap-scale));
-      }
-
-      38%,
-      56% {
-        opacity: var(--motion-wave-resting-opacity);
-        transform: none;
-      }
-
-      66%,
-      100% {
-        opacity: 0;
-        transform: none;
-      }
-    }
-
-    @keyframes story-fish-compact {
-      0% {
-        opacity: 1;
-        transform: translate3d(var(--motion-fish-compact-p0-x), var(--motion-fish-compact-p0-y), 0)
-          scale(var(--motion-fish-compact-scale));
-      }
-
-      25% {
-        opacity: 1;
-        transform: translate3d(var(--motion-fish-compact-p25-x), var(--motion-fish-compact-p25-y), 0)
-          scale(var(--motion-fish-compact-scale));
-      }
-
-      28% {
-        opacity: 1;
-        transform: translate3d(var(--motion-fish-compact-p28-x), var(--motion-fish-compact-p28-y), 0)
-          scale(var(--motion-fish-compact-scale));
-      }
-
-      31% {
-        opacity: 0;
-        transform: translate3d(var(--motion-fish-compact-p31-x), var(--motion-fish-compact-p31-y), 0)
-          scale(var(--motion-fish-compact-scale));
-      }
-
-      41% {
-        opacity: 0;
-        transform: translate3d(var(--motion-fish-compact-p41-x), var(--motion-fish-compact-p41-y), 0)
-          scale(var(--motion-fish-compact-scale));
-      }
-
-      44% {
-        opacity: 1;
-        transform: translate3d(var(--motion-fish-compact-p44-x), var(--motion-fish-compact-p44-y), 0)
-          scale(var(--motion-fish-compact-scale));
-      }
-
-      50% {
-        opacity: 1;
-        transform: translate3d(var(--motion-fish-compact-p50-x), var(--motion-fish-compact-p50-y), 0)
-          scale(var(--motion-fish-compact-scale));
-      }
-
-      75% {
-        opacity: 1;
-        transform: translate3d(var(--motion-fish-compact-p75-x), var(--motion-fish-compact-p75-y), 0)
-          scale(var(--motion-fish-compact-scale));
-      }
-
-      78% {
-        opacity: 1;
-        transform: translate3d(var(--motion-fish-compact-p78-x), var(--motion-fish-compact-p78-y), 0)
-          scale(var(--motion-fish-compact-scale));
-      }
-
-      81% {
-        opacity: 0;
-        transform: translate3d(var(--motion-fish-compact-p81-x), var(--motion-fish-compact-p81-y), 0)
-          scale(var(--motion-fish-compact-scale));
-      }
-
-      91% {
-        opacity: 0;
-        transform: translate3d(var(--motion-fish-compact-p91-x), var(--motion-fish-compact-p91-y), 0)
-          scale(var(--motion-fish-compact-scale));
-      }
-
-      94% {
-        opacity: 1;
-        transform: translate3d(var(--motion-fish-compact-p94-x), var(--motion-fish-compact-p94-y), 0)
-          scale(var(--motion-fish-compact-scale));
-      }
-
-      100% {
-        opacity: 1;
-        transform: scale(var(--motion-fish-compact-scale));
-      }
-    }
-
-    @keyframes story-fish-wide {
-      0% {
-        opacity: 1;
-        transform: translate3d(var(--motion-fish-wide-p0-x), var(--motion-fish-wide-p0-y), 0)
-          rotate(var(--motion-fish-wide-p0-rot));
-      }
-
-      25% {
-        opacity: 1;
-        transform: translate3d(var(--motion-fish-wide-p25-x), var(--motion-fish-wide-p25-y), 0)
-          rotate(var(--motion-fish-wide-p25-rot));
-      }
-
-      50% {
-        opacity: 1;
-        transform: translate3d(var(--motion-fish-wide-p50-x), var(--motion-fish-wide-p50-y), 0)
-          rotate(var(--motion-fish-wide-p50-rot));
-      }
-
-      75% {
-        opacity: 1;
-        transform: translate3d(var(--motion-fish-wide-p75-x), var(--motion-fish-wide-p75-y), 0)
-          rotate(var(--motion-fish-wide-p75-rot));
-      }
-
-      100% {
-        opacity: 1;
-        transform: none;
-      }
-    }
-
-    main {
-      timeline-scope: --hero-tl, --catch-tl;
-    }
-
-    #home {
-      view-timeline: --hero-tl block;
-    }
-
-    #catch {
-      view-timeline: --catch-tl block;
-    }
-
-    :root[data-parallax-driver="css-timeline"] .hero-image {
-      animation: hero-parallax-sea var(--motion-linear) both;
-      animation-timeline: --hero-tl;
-      animation-range: exit 0% exit 100%;
-    }
-
-    :root[data-parallax-driver="css-timeline"] .hero-coastal-layer {
-      animation: hero-parallax-wave var(--motion-linear) both;
-      animation-timeline: --hero-tl;
-      animation-range: exit 0% exit 100%;
-    }
-
-    :root[data-parallax-driver="css-timeline"] .hero-content {
-      animation: hero-parallax-copy var(--motion-linear) both;
-      animation-timeline: --hero-tl;
-      animation-range: exit 0% exit 100%;
-    }
-
     :root[data-parallax-driver="css-timeline"] .about-coast {
       animation: about-parallax-primary var(--motion-linear) both;
       animation-timeline: view();
@@ -1348,26 +1154,6 @@ section[id] {
       animation-timeline: view();
       animation-range: cover 0% cover 100%;
     }
-
-    :root[data-story-driver="css-timeline"] .hero-wave-band {
-      animation: hero-wave-leap var(--motion-linear) both;
-      animation-timeline: --catch-tl;
-      animation-range: entry 0% entry 100%;
-    }
-
-    :root[data-story-driver="css-timeline"] .story-fish {
-      animation: story-fish-compact var(--motion-linear) both;
-      animation-timeline: --catch-tl;
-      animation-range: entry 0% entry 100%;
-    }
-
-    @media (min-width: 48rem) {
-      :root[data-story-driver="css-timeline"] .story-fish {
-        animation: story-fish-wide var(--motion-linear) both;
-        animation-timeline: --catch-tl;
-        animation-range: entry 0% entry 100%;
-      }
-    }
   }
 }
 
@@ -1377,6 +1163,8 @@ section[id] {
   }
 
   .site-header::before,
+  .coastal-canvas,
+  .catch-fallback-picture,
   .field-control::after,
   .button,
   .menu-toggle,
@@ -1388,15 +1176,23 @@ section[id] {
     transition: none;
   }
 
+  .coastal-canvas-stage {
+    display: none;
+  }
+
+  .catch-fallback-picture,
+  :root[data-scene-state="active"] .catch-fallback-picture {
+    opacity: 1;
+    pointer-events: auto;
+    transition: none;
+  }
+
   .reveal,
   .reveal-ready .reveal,
   .reveal-ready .reveal.is-revealed,
   .hero h1,
   .hero-tagline,
   .hero-actions,
-  .hero-image,
-  .hero-coastal-layer,
-  .hero-wave-band,
   .hero-content,
   .about-frame img,
   .catch-shimmer,
@@ -1413,22 +1209,6 @@ section[id] {
 
   .catch-shimmer {
     opacity: 0;
-  }
-
-  .hero-wave-band {
-    opacity: var(--motion-wave-resting-opacity);
-  }
-
-  .story-fish {
-    display: none;
-    animation: none;
-    transform: none;
-  }
-
-  .story-fish-static {
-    display: block;
-    opacity: 1;
-    transform: none;
   }
 
   .button:hover,
@@ -1474,9 +1254,31 @@ section[id] {
     min-block-size: var(--control-min);
   }
 
+  .hero::after {
+    inset: 0;
+    inline-size: 62%;
+    block-size: auto;
+    background: linear-gradient(
+      to right,
+      var(--color-primary-scrim) 24%,
+      var(--color-primary-transparent)
+    );
+  }
 
   .hero-content {
+    padding-block-start: calc(var(--header-height) + var(--space-xl));
     padding-block-end: var(--space-section-gap);
+  }
+
+  .hero h1 {
+    letter-spacing: var(--tracking-hero);
+    line-height: var(--leading-hero);
+  }
+
+  .hero h1,
+  .hero-tagline,
+  .hero-actions {
+    max-inline-size: min(100%, var(--hero-copy-max));
   }
 
   .catch-grid,
