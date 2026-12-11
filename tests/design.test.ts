@@ -39,21 +39,38 @@ describe('approved design refinements', () => {
     ).toContain('outline: var(--focus-ring) solid var(--focus-ring-color);');
 
     const darkSurfaces = ruleBody(
-      '.skip-link, .site-header, .coastal-story-band, .hero, .catch-section, .site-footer',
+      '.skip-link, .site-header, .coastal-story-band, .coastal-finale-band, .hero, .catch-section, .site-footer',
     );
     expect(darkSurfaces).toContain('--focus-ring-color: var(--color-tertiary-light);');
   });
 
-  it('frames the single shared sticky WebGL stage inside .coastal-story-band without WI-2 SVG rules', () => {
+  it('frames the single shared fixed WebGL stage across story/finale bands with opaque middle curtains', () => {
     const storyBand = ruleBody('.coastal-story-band');
-    expect(storyBand).toContain('isolation: isolate;');
+    expect(storyBand).not.toContain('isolation: isolate');
     expect(storyBand).toContain('background: var(--color-primary-deep);');
     expect(storyBand).not.toContain('overflow: hidden');
 
     const canvasStage = ruleBody('.coastal-canvas-stage');
-    expect(canvasStage).toContain('position: sticky;');
+    expect(canvasStage).toContain('position: fixed;');
     expect(canvasStage).toContain('pointer-events: none;');
     expect(canvasStage).toContain('z-index: 1;');
+
+    const menuCurtain = ruleBody('#menu');
+    expect(menuCurtain).toContain('z-index: 4;');
+    expect(menuCurtain).toContain('background: var(--color-surface);');
+
+    const warmCurtains = ruleBody('.about-section, .reservations-section');
+    expect(warmCurtains).toContain('z-index: 4;');
+    expect(warmCurtains).toContain('background: var(--color-surface-warm);');
+
+    const finaleBand = ruleBody('.coastal-finale-band');
+    expect(finaleBand).toContain('background: var(--color-primary-deep);');
+    expect(finaleBand).toContain('color: var(--color-on-primary);');
+    expect(finaleBand).not.toContain('isolation: isolate');
+
+    const finaleCard = ruleBody('.visit-section .finale-surface, .visit-section .map-placeholder');
+    expect(finaleCard).toContain('background: var(--color-finale-card-surface);');
+    expect(finaleCard).toContain('color: var(--color-on-primary);');
 
     const canvasRule = ruleBody('.coastal-canvas');
     expect(canvasRule).toContain('opacity: 0;');
@@ -124,7 +141,7 @@ describe('approved design refinements', () => {
     const motion = extractYamlSection('motion');
 
     const colorKeys = Object.keys(colors);
-    expect(colorKeys).toHaveLength(39);
+    expect(colorKeys).toHaveLength(46);
     for (const key of colorKeys) {
       expect(rootTokens, `Missing --color-${key} in tokens.css`).toContain(`--color-${key}:`);
     }
@@ -133,10 +150,17 @@ describe('approved design refinements', () => {
     expect(rootTokens).toContain('--catch-stage-min-height: 16.25rem;');
 
     const motionKeys = Object.keys(motion);
-    expect(motionKeys).toHaveLength(56);
+    expect(motionKeys).toHaveLength(72);
     for (const key of motionKeys) {
       expect(rootTokens, `Missing --motion-${key} in tokens.css`).toContain(`--motion-${key}:`);
     }
+
+    expect(tokens).not.toContain('--motion-scene-dpr-max:');
+    expect(tokens).not.toContain('--motion-scene-water-roughness:');
+    expect(tokens).not.toContain('--motion-scene-water-fresnel:');
+    expect(tokens).not.toContain('--motion-scene-swim-frequency:');
+    expect(tokens).not.toContain('--motion-scene-swim-amplitude:');
+    expect(tokens).not.toMatch(/--motion-scene-journey-/);
 
     expect(tokens).not.toContain('--color-wave-crest');
     expect(tokens).not.toMatch(/--motion-wave-/);

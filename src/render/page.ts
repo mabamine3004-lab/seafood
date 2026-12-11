@@ -177,11 +177,11 @@ export function renderPageHtml(site: SiteConfig, menu: MenuData): string {
         </nav>
       </div>
     </header>
+    <div class="coastal-canvas-stage" aria-hidden="true">
+      <canvas class="coastal-canvas" aria-hidden="true"></canvas>
+    </div>
     <main>
       <div class="coastal-story-band">
-        <div class="coastal-canvas-stage" aria-hidden="true">
-          <canvas class="coastal-canvas" aria-hidden="true"></canvas>
-        </div>
         <section id="home" class="hero" aria-labelledby="main-content">
           ${renderImage(site.hero, 'hero-image', '100vw', true)}
           <div class="container hero-content">
@@ -267,11 +267,11 @@ export function renderPageHtml(site: SiteConfig, menu: MenuData): string {
           ${renderReservationForm(site)}
         </div>
       </section>
-      <section id="visit" class="section" aria-labelledby="visit-title">
+      <section id="visit" class="section coastal-finale-band visit-section" aria-labelledby="visit-title">
         <div class="container" data-reveal-group>
           <h2 id="visit-title" class="section-heading reveal">${escapeHtml(site.visit.heading)}</h2>
           <div class="visit-layout">
-            <div class="visit-details reveal">
+            <div class="visit-details finale-surface reveal">
               <div class="visit-block">
                 <h3>Our address</h3>
                 <address>${renderAddress(site)}</address>
@@ -305,7 +305,7 @@ export function renderPageHtml(site: SiteConfig, menu: MenuData): string {
         </div>
       </section>
     </main>
-    <footer class="site-footer">
+    <footer class="site-footer coastal-finale-band">
       <div class="container footer-grid">
         <div>
           <p class="footer-brand">${restaurantName}</p>
