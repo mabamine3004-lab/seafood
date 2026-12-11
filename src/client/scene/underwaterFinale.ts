@@ -255,10 +255,10 @@ export function createUnderwaterFinale(options: UnderwaterFinaleOptions): Underw
   // 4 soft abyssal edge-mask planes guaranteeing backdrop borders never appear
   const edgeGeo = new PlaneGeometry(1, 1);
   const edgeDirs: Array<[number, number]> = [
-    [0, -1], // top edge mask (fades downward)
-    [0, 1], // bottom edge mask (fades upward)
-    [1, 0], // left edge mask (fades rightward)
-    [-1, 0], // right edge mask (fades leftward)
+    [0, 1], // top edge mask: solid at top (vUv.y=1), fades down to 0
+    [0, -1], // bottom edge mask: solid at bottom (vUv.y=0), fades up to 0
+    [-1, 0], // left edge mask: solid at left (vUv.x=0), fades right to 0
+    [1, 0], // right edge mask: solid at right (vUv.x=1), fades left to 0
   ];
   const edgeMasks: Mesh[] = [];
   const edgeMaterials: ShaderMaterial[] = [];
@@ -391,8 +391,8 @@ export function createUnderwaterFinale(options: UnderwaterFinaleOptions): Underw
       shimmerMesh.scale.set(overscanW, overscanH, 1);
       sunRaysMesh.scale.set(overscanW, overscanH, 1);
 
-      const bandH = overscanH * 0.22;
-      const bandW = overscanW * 0.18;
+      const bandH = overscanH * 0.14;
+      const bandW = overscanW * 0.14;
 
       // Top, bottom, left, right edge masks
       edgeMasks[0].scale.set(overscanW, bandH, 1);

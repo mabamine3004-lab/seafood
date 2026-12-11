@@ -869,9 +869,7 @@ section[id] {
   background: linear-gradient(
     to bottom,
     var(--color-finale-scrim) 0%,
-    var(--color-primary-transparent) 30%,
-    var(--color-primary-transparent) 68%,
-    var(--color-finale-scrim) 100%
+    var(--color-primary-transparent) 26%
   );
   pointer-events: none;
 }
@@ -907,13 +905,12 @@ section[id] {
 
 .site-footer.coastal-finale-band {
   background: var(--color-primary-deep);
-  border-block-start: var(--border-thin) solid var(--color-stage-seam);
 }
 
 .site-footer.coastal-finale-band::before {
   background: linear-gradient(
     to top,
-    var(--color-finale-scrim) 44%,
+    var(--color-finale-scrim) 36%,
     var(--color-primary-transparent) 100%
   );
 }
