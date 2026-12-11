@@ -56,3 +56,14 @@ All 3D models in `public/models/` were generated with **Meshy** (`meshy-7.1` geo
 | `sea-bream-rigged.glb` | `7,200` | `15` bones (`12` spine + `3` fin) / `1.4 s` `Swim` | `214,356 B` | `190,474 B` (`186.0 KB`) | `<= 300 KB` |
 | `ceramic-plate.glb` | `7,548` | Static | `214,568 B` | `198,057 B` (`193.4 KB`) | — |
 | **Total fetched GLBs** | **`14,748`** | — | **`428,924 B`** | **`388,531 B` (`379.4 KB`)** | **`<= 650 KB`** |
+
+## Underwater Finale Backdrop (`public/images/`)
+
+### `finale-sea-backdrop.avif` & `finale-sea-backdrop.webp`
+
+- **Source & Licence**: 100% authored in-repo by `scripts/render-finale-backdrop.mjs` (`npm run render:finale-backdrop`) using our own `DESIGN.md` marine palette (`#040E17`, `#071724`, `#0E4A5C`, `#2D8EA0`) and `sharp`. Project-owned asset (MIT / repository licence). Zero external or `peachweb.io` imagery.
+- **Dimensions**: `1600×1000`
+- **File sizes**:
+  - `public/images/finale-sea-backdrop.avif`: `3,263 B` (`3.2 KB`, budget `<= 150 KB`)
+  - `public/images/finale-sea-backdrop.webp`: `7,974 B` (`7.8 KB`, budget `<= 150 KB`)
+- **Video layers**: `0 B` (light shimmer and diagonal sun rays are analytic GLSL shader layers in `src/client/scene/underwaterFinale.ts`; budget `<= 300 KB`).

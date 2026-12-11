@@ -179,6 +179,10 @@ import {
   createProceduralWaveNormalMap,
 } from '../src/client/scene/mirrorWater';
 import {
+  createUnderwaterFinale,
+  loadFinaleBackdropTexture,
+} from '../src/client/scene/underwaterFinale';
+import {
   mountCoastalScene,
   projectStageCenterToWorld,
   readSceneTokens,
@@ -1218,5 +1222,124 @@ describe('hero planar mirror water', () => {
     expect(ceilGeomDispose).toHaveBeenCalledTimes(1);
     expect(reflMatDispose).toHaveBeenCalledTimes(1);
     expect(ceilMatDispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('underwater finale module and backdrop loader', () => {
+  it('overscans backdrop >= 1.18x across 375/390/768/1280, toggles rim lights from 0 to 28/22, and disposes cleanly', () => {
+    const tex = new Texture();
+    const texDisposeSpy = vi.spyOn(tex, 'dispose');
+
+    const mobileFinale = createUnderwaterFinale({
+      isMobile: true,
+      backdropTexture: tex,
+      edgeMaskColor: '#040e17',
+      cyanColor: '#3cc8e0',
+      violetColor: '#7a5ce0',
+      shimmerOpacity: 0.42,
+      raysOpacity: 0.36,
+      cyanIntensity: 28,
+      violetIntensity: 22,
+    });
+
+    expect(mobileFinale.particleCount).toBe(48);
+    expect(mobileFinale.edgeMasks).toHaveLength(4);
+    expect(mobileFinale.cyanRimLight.intensity).toBe(0);
+    expect(mobileFinale.violetRimLight.intensity).toBe(0);
+    expect(mobileFinale.group.visible).toBe(false);
+
+    for (const [w, h] of [
+      [375, 812],
+      [390, 844],
+      [768, 1024],
+      [1280, 800],
+    ]) {
+      const cam = new PerspectiveCamera(38, w / h, 0.1, 45);
+      cam.position.set(0, 0, 5.8);
+      mobileFinale.resize(cam, 1.5);
+      const dist = 5.8 - -4.5;
+      const fh = 2 * Math.tan(MathUtils.degToRad(19)) * dist;
+      const fw = fh * (w / h);
+      expect(mobileFinale.backdropMesh.scale.x).toBeGreaterThanOrEqual(fw * 1.18 - 1e-4);
+      expect(mobileFinale.backdropMesh.scale.y).toBeGreaterThanOrEqual(fh * 1.18 - 1e-4);
+    }
+
+    // Activate finale
+    mobileFinale.update(2.4, 1.0);
+    expect(mobileFinale.group.visible).toBe(true);
+    expect(mobileFinale.cyanRimLight.intensity).toBeCloseTo(28, 5);
+    expect(mobileFinale.violetRimLight.intensity).toBeCloseTo(22, 5);
+    expect((mobileFinale.shimmerMesh.material as ShaderMaterial).uniforms.uOpacity.value).toBeCloseTo(0.42, 5);
+    expect((mobileFinale.sunRaysMesh.material as ShaderMaterial).uniforms.uOpacity.value).toBeCloseTo(0.36, 5);
+
+    // Return to Story/Curtain -> rim lights return to 0 cleanly
+    mobileFinale.update(3.0, 0);
+    expect(mobileFinale.group.visible).toBe(false);
+    expect(mobileFinale.cyanRimLight.intensity).toBe(0);
+    expect(mobileFinale.violetRimLight.intensity).toBe(0);
+
+    const desktopTex = new Texture();
+    const desktopFinale = createUnderwaterFinale({
+      isMobile: false,
+      backdropTexture: desktopTex,
+      edgeMaskColor: '#040e17',
+      cyanColor: '#3cc8e0',
+      violetColor: '#7a5ce0',
+      shimmerOpacity: 0.42,
+      raysOpacity: 0.36,
+      cyanIntensity: 28,
+      violetIntensity: 22,
+    });
+    expect(desktopFinale.particleCount).toBe(84);
+
+    const pDispose = vi.spyOn(mobileFinale.particles.geometry, 'dispose');
+    mobileFinale.dispose();
+    desktopFinale.dispose();
+    expect(texDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(pDispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back from AVIF to WebP and aborts cleanly without leaking textures', async () => {
+    const origFetch = globalThis.fetch;
+    const origCreateImageBitmap = (globalThis as { createImageBitmap?: unknown }).createImageBitmap;
+    const closeSpy = vi.fn();
+
+    try {
+      const fetchMock = vi.fn(async (url: string) => {
+        if (String(url).endsWith('.avif')) {
+          return { ok: false, status: 404, blob: async () => new Blob() } as Response;
+        }
+        return { ok: true, status: 200, blob: async () => new Blob(['webp']) } as Response;
+      });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      (globalThis as { createImageBitmap?: unknown }).createImageBitmap = vi.fn(async () => ({
+        width: 1600,
+        height: 1000,
+        close: closeSpy,
+      }));
+
+      const tex = await loadFinaleBackdropTexture();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock.mock.calls[0][0]).toBe('/images/finale-sea-backdrop.avif');
+      expect(fetchMock.mock.calls[1][0]).toBe('/images/finale-sea-backdrop.webp');
+      expect(tex.colorSpace).toBe(SRGBColorSpace);
+      tex.dispose();
+
+      // Abort mid-decode disposes bitmap and rejects
+      const ac = new AbortController();
+      (globalThis as { createImageBitmap?: unknown }).createImageBitmap = vi.fn(async () => {
+        ac.abort();
+        return { width: 1600, height: 1000, close: closeSpy };
+      });
+      await expect(loadFinaleBackdropTexture(ac.signal)).rejects.toThrow(/Aborted/);
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.fetch = origFetch;
+      if (origCreateImageBitmap === undefined) {
+        Reflect.deleteProperty(globalThis, 'createImageBitmap');
+      } else {
+        (globalThis as { createImageBitmap?: unknown }).createImageBitmap = origCreateImageBitmap;
+      }
+    }
   });
 });
