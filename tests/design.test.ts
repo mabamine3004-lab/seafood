@@ -257,4 +257,15 @@ describe('approved design refinements', () => {
     expect(styles).not.toContain('.contact-links a::after');
     expect(styles).not.toContain('.footer-list a::after');
   });
+
+  it('removes legacy WI-4 GPU swim shader and ocean-surface.glb from scene source', () => {
+    const coastalSource = readFileSync(
+      new URL('../src/client/scene/coastalScene.ts', import.meta.url),
+      'utf8',
+    );
+    expect(coastalSource).not.toContain('uSwimPhase');
+    expect(coastalSource).not.toContain('uSwimAmp');
+    expect(coastalSource).not.toContain('sea-bream-swim-v1');
+    expect(coastalSource).not.toContain('ocean-surface.glb');
+  });
 });
