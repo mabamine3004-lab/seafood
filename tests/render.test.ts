@@ -263,38 +263,62 @@ describe('static page rendering', () => {
       expect(image.getAttribute('alt')?.trim()).not.toBe('');
       expect(Number(image.getAttribute('width'))).toBeGreaterThan(0);
       expect(Number(image.getAttribute('height'))).toBeGreaterThan(0);
-      expect(image.getAttribute('srcset')).toContain('800w');
     }
+
+    for (const unsplashImage of page.querySelectorAll('img.about-coast, img.about-dining')) {
+      expect(unsplashImage.getAttribute('srcset')).toContain('800w');
+    }
+
+    const fallbackPicture = page.querySelector('picture.catch-fallback-picture');
+    const avifSource = fallbackPicture?.querySelector('source[type="image/avif"]');
+    const fallbackImg = fallbackPicture?.querySelector('img.catch-fallback-image');
+    expect(avifSource?.getAttribute('srcset')).toBe('/images/plated-catch-fallback.avif');
+    expect(fallbackImg?.getAttribute('src')).toBe('/images/plated-catch-fallback.webp');
+    expect(fallbackImg?.getAttribute('width')).toBe('1200');
+    expect(fallbackImg?.getAttribute('height')).toBe('900');
+    expect(fallbackImg?.hasAttribute('fetchpriority')).toBe(false);
   });
 
-  it('renders decorative coastal SVGs and Catch shimmer without adding tab stops or requests', () => {
+  it('frames hero and Catch inside a single decorative 3D stage and removes WI-2 SVG story remnants', () => {
     const page = renderDocument();
-    const waveSvg = page.querySelector('.hero-wave-svg');
-    const storyFish = page.querySelector('.story-fish');
-    const staticFish = page.querySelector('.story-fish-static');
-    const shimmer = page.querySelector('.catch-shimmer');
-    const coastalLayer = page.querySelector('.hero-coastal-layer');
-    const fishAnchor = page.querySelector('.story-fish-anchor');
-
-    expect(waveSvg).not.toBeNull();
-    expect(storyFish).not.toBeNull();
-    expect(staticFish).not.toBeNull();
-    expect(shimmer).not.toBeNull();
-    expect(coastalLayer?.getAttribute('aria-hidden')).toBe('true');
-    expect(fishAnchor?.getAttribute('aria-hidden')).toBe('true');
-    expect(shimmer?.getAttribute('aria-hidden')).toBe('true');
-
-    for (const svg of [waveSvg, storyFish, staticFish]) {
-      expect(svg?.tagName.toLowerCase()).toBe('svg');
-      expect(svg?.getAttribute('aria-hidden')).toBe('true');
-      expect(svg?.getAttribute('focusable')).toBe('false');
-      expect(svg?.querySelector('[tabindex], a, button, image, use')).toBeNull();
+    for (const obsoleteSelector of [
+      '.story-fish',
+      '.story-fish-static',
+      '.hero-wave-svg',
+      '.hero-coastal-layer',
+      '.hero-wave-band',
+      '.story-fish-anchor',
+      '.catch-image-frame',
+      '.catch-image',
+    ]) {
+      expect(page.querySelector(obsoleteSelector), `${obsoleteSelector} should be removed`).toBeNull();
     }
 
-    expect(page.querySelector('.catch-media')?.closest('.reveal')).toBeNull();
-    expect(fishAnchor?.closest('.reveal')).toBeNull();
+    const storyBand = page.querySelector('.coastal-story-band');
+    expect(storyBand).not.toBeNull();
+    expect(storyBand?.querySelector('#home')).not.toBeNull();
+    expect(storyBand?.querySelector('#catch')).not.toBeNull();
+
+    const stages = storyBand?.querySelectorAll('.coastal-canvas-stage');
+    const canvases = page.querySelectorAll('canvas.coastal-canvas');
+    expect(stages).toHaveLength(1);
+    expect(canvases).toHaveLength(1);
+
+    const stage = stages?.[0];
+    const canvas = canvases[0];
+    expect(stage?.getAttribute('aria-hidden')).toBe('true');
+    expect(stage?.hasAttribute('tabindex')).toBe(false);
+    expect(canvas.getAttribute('aria-hidden')).toBe('true');
+    expect(canvas.hasAttribute('tabindex')).toBe(false);
+    expect(stage?.querySelector('[tabindex], a, button, input, select, textarea')).toBeNull();
+
+    const catchStage = page.querySelector('#catch [data-reveal-group] .catch-stage.reveal');
+    const shimmer = catchStage?.querySelector('.catch-shimmer');
+    expect(catchStage).not.toBeNull();
+    expect(catchStage?.querySelector('picture.catch-fallback-picture img.catch-fallback-image')).not.toBeNull();
+    expect(shimmer).not.toBeNull();
+    expect(shimmer?.getAttribute('aria-hidden')).toBe('true');
     expect(page.querySelector('#catch [data-reveal-group] .catch-copy.reveal')).not.toBeNull();
-    expect(page.querySelector('#catch [data-reveal-group] .catch-image-frame.reveal')).not.toBeNull();
   });
 
   it('wraps About photographs in clipped frames and organizes reveal groups with non-interactive dish rows', () => {
