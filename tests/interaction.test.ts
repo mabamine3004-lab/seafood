@@ -16,25 +16,53 @@ const site: SiteConfig = siteJson;
 const menu = menuJson as MenuData;
 const cleanupCallbacks: (() => void)[] = [];
 
-function mockMatchMedia(matches: (query: string) => boolean): void {
+function mockMatchMedia(matches: (query: string) => boolean) {
+  const listeners = new Map<string, Set<(event: MediaQueryListEvent) => void>>();
+
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     writable: true,
     value: vi.fn((query: string) => ({
-      matches: matches(query),
+      get matches() {
+        return matches(query);
+      },
       media: query,
       onchange: null,
       addListener: vi.fn(),
       removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
+      addEventListener: vi.fn((_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        if (!listeners.has(query)) {
+          listeners.set(query, new Set());
+        }
+        listeners.get(query)?.add(listener);
+      }),
+      removeEventListener: vi.fn((_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        listeners.get(query)?.delete(listener);
+      }),
       dispatchEvent: vi.fn(() => true),
     })),
   });
+
+  return {
+    notify(query: string) {
+      const event = { matches: matches(query), media: query } as MediaQueryListEvent;
+      for (const listener of listeners.get(query) ?? []) {
+        listener(event);
+      }
+    },
+  };
 }
 
-function setupNav(isDesktop = false) {
-  mockMatchMedia((query) => (query === '(min-width: 48rem)' ? isDesktop : false));
+function setupNav(isDesktop = false, isReducedMotion = false) {
+  mockMatchMedia((query) => {
+    if (query === '(min-width: 48rem)') {
+      return isDesktop;
+    }
+    if (query === '(prefers-reduced-motion: reduce)') {
+      return isReducedMotion;
+    }
+    return false;
+  });
   const cleanup = initNav();
   cleanupCallbacks.push(cleanup);
   return {
@@ -104,39 +132,97 @@ afterEach(() => {
   cleanupCallbacks.splice(0).forEach((cleanup) => cleanup());
   document.body.innerHTML = '';
   document.documentElement.classList.remove('reveal-ready');
+  document.documentElement.style.removeProperty('--motion-drawer-duration');
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
 describe('navigation and reveal behavior', () => {
-  it('opens and closes the mobile navigation with synchronized accessible state', () => {
+  it('opens and closes the mobile navigation with synchronous inert/aria-hidden state and animated exit', () => {
+    vi.useFakeTimers();
     const { header, toggle, navigation } = setupNav();
 
     expect(toggle.tagName).toBe('BUTTON');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(navigation.hidden).toBe(true);
+    expect(navigation.inert).toBe(true);
+    expect(navigation.getAttribute('aria-hidden')).toBe('true');
+
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(toggle.getAttribute('aria-label')).toBe('Close navigation menu');
     expect(navigation.hidden).toBe(false);
+    expect(navigation.inert).toBe(false);
+    expect(navigation.hasAttribute('aria-hidden')).toBe(false);
     expect(header.classList.contains('is-open')).toBe(true);
+
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(toggle.getAttribute('aria-label')).toBe('Open navigation menu');
+    expect(header.classList.contains('is-open')).toBe(false);
+    expect(navigation.inert).toBe(true);
+    expect(navigation.getAttribute('aria-hidden')).toBe('true');
+    expect(navigation.classList.contains('is-closing')).toBe(true);
+    expect(navigation.hidden).toBe(false);
+
+    vi.advanceTimersByTime(260);
     expect(navigation.hidden).toBe(true);
+    expect(navigation.classList.contains('is-closing')).toBe(false);
   });
 
-  it('closes on Escape and returns focus to the menu button', () => {
+  it('closes on Escape, restores focus before setting aria-hidden, and finishes hiding on animationend', () => {
     const { toggle, navigation } = setupNav();
     fireEvent.click(toggle);
     navigation.querySelector('a')?.focus();
+
+    const callOrder: string[] = [];
+    const originalFocus = toggle.focus.bind(toggle);
+    vi.spyOn(toggle, 'focus').mockImplementation((options?: FocusOptions) => {
+      callOrder.push('focus-toggle');
+      originalFocus(options);
+    });
+    const originalSetAttr = navigation.setAttribute.bind(navigation);
+    vi.spyOn(navigation, 'setAttribute').mockImplementation((name: string, value: string) => {
+      if (name === 'aria-hidden' && value === 'true') {
+        callOrder.push('aria-hidden-true');
+      }
+      originalSetAttr(name, value);
+    });
+
     fireEvent.keyDown(document, { key: 'Escape' });
 
-    expect(navigation.hidden).toBe(true);
+    expect(callOrder).toEqual(['focus-toggle', 'aria-hidden-true']);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(navigation.inert).toBe(true);
+    expect(navigation.getAttribute('aria-hidden')).toBe('true');
+    expect(navigation.classList.contains('is-closing')).toBe(true);
     expect(document.activeElement).toBe(toggle);
+
+    const event = new Event('animationend', { bubbles: true }) as AnimationEvent;
+    Object.defineProperty(event, 'animationName', { value: 'drawer-out' });
+    navigation.dispatchEvent(event);
+    expect(navigation.hidden).toBe(true);
+    expect(navigation.classList.contains('is-closing')).toBe(false);
+  });
+
+  it('derives the drawer close failsafe timeout from --motion-drawer-duration plus buffer', () => {
+    vi.useFakeTimers();
+    document.documentElement.style.setProperty('--motion-drawer-duration', '400ms');
+    const { toggle, navigation } = setupNav();
+
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    vi.advanceTimersByTime(260);
+    expect(navigation.hidden).toBe(false);
+    expect(navigation.classList.contains('is-closing')).toBe(true);
+
+    vi.advanceTimersByTime(180);
+    expect(navigation.hidden).toBe(true);
+    expect(navigation.classList.contains('is-closing')).toBe(false);
   });
 
   it('closes after navigation link activation without returning focus to the toggle', () => {
+    vi.useFakeTimers();
     const { toggle, navigation } = setupNav();
     const link = navigation.querySelector<HTMLAnchorElement>('a[href="#menu"]')!;
     link.addEventListener('click', (event) => event.preventDefault());
@@ -144,9 +230,40 @@ describe('navigation and reveal behavior', () => {
     link.focus();
     fireEvent.click(link);
 
-    expect(navigation.hidden).toBe(true);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(navigation.inert).toBe(true);
+    expect(navigation.getAttribute('aria-hidden')).toBe('true');
     expect(document.activeElement).not.toBe(toggle);
+
+    vi.advanceTimersByTime(260);
+    expect(navigation.hidden).toBe(true);
+  });
+
+  it('cancels a pending close timer when reopened mid-exit and hides synchronously under reduced motion', () => {
+    vi.useFakeTimers();
+    const { toggle, navigation } = setupNav();
+
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    expect(navigation.classList.contains('is-closing')).toBe(true);
+
+    // Reopen before exit finishes
+    fireEvent.click(toggle);
+    vi.advanceTimersByTime(300);
+    expect(navigation.hidden).toBe(false);
+    expect(navigation.inert).toBe(false);
+    expect(navigation.hasAttribute('aria-hidden')).toBe(false);
+    expect(navigation.classList.contains('is-open')).toBe(true);
+    expect(navigation.classList.contains('is-closing')).toBe(false);
+
+    // Reduced motion closes synchronously with zero exit class or timer
+    cleanupCallbacks.splice(0).forEach((cleanup) => cleanup());
+    const reduced = setupNav(false, true);
+    fireEvent.click(reduced.toggle);
+    fireEvent.click(reduced.toggle);
+    expect(reduced.navigation.hidden).toBe(true);
+    expect(reduced.navigation.inert).toBe(true);
+    expect(reduced.navigation.classList.contains('is-closing')).toBe(false);
   });
 
   it('does not move focus to the toggle when a desktop navigation link is clicked', () => {
@@ -186,9 +303,177 @@ describe('navigation and reveal behavior', () => {
   it('reveals all content when IntersectionObserver is unavailable', () => {
     Reflect.deleteProperty(window, 'IntersectionObserver');
     const reveals = [...document.querySelectorAll('.reveal')];
-    initReveal();
+    cleanupCallbacks.push(initReveal());
 
     expect(reveals.every((element) => element.classList.contains('is-revealed'))).toBe(true);
+  });
+
+  it('assigns DOM-order stagger indices within groups, reveals once, and never re-hides on dynamic reduced-motion toggles', () => {
+    let reduced = false;
+    const media = mockMatchMedia((query) =>
+      query === '(prefers-reduced-motion: reduce)' ? reduced : false,
+    );
+
+    let observerCallback: IntersectionObserverCallback = () => {};
+    const unobserved: Element[] = [];
+    const observed: Element[] = [];
+    const originalObserver = window.IntersectionObserver;
+
+    class MockRevealObserver implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = '';
+      readonly thresholds = [];
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = cb;
+      }
+      observe(target: Element) {
+        observed.push(target);
+      }
+      unobserve(target: Element) {
+        unobserved.push(target);
+      }
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+    }
+    Object.defineProperty(window, 'IntersectionObserver', {
+      configurable: true,
+      writable: true,
+      value: MockRevealObserver,
+    });
+
+    try {
+      cleanupCallbacks.push(initReveal());
+
+      expect(document.documentElement.classList.contains('reveal-ready')).toBe(true);
+      expect(observed.length).toBe(document.querySelectorAll('.reveal').length);
+
+      expect(
+        document.querySelector<HTMLElement>('.catch-copy.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('0');
+      expect(
+        document.querySelector<HTMLElement>('.catch-image-frame.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('1');
+      expect(
+        document.querySelector<HTMLElement>('#menu-title.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('0');
+      expect(
+        document.querySelector<HTMLElement>('#menu .section-intro.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('1');
+
+      const firstCategory = document.querySelector('.menu-category')!;
+      expect(
+        firstCategory.querySelector<HTMLElement>('h3.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('0');
+      const dishIndices = [...firstCategory.querySelectorAll<HTMLElement>('.dish-list > li.reveal')].map(
+        (el) => el.style.getPropertyValue('--reveal-index'),
+      );
+      expect(dishIndices[0]).toBe('1');
+      for (const index of dishIndices) {
+        expect(Number(index)).toBeLessThanOrEqual(5);
+      }
+
+      expect(
+        document.querySelector<HTMLElement>('#about-title.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('0');
+      expect(
+        document.querySelector<HTMLElement>('.about-frame-coast.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('1');
+      expect(
+        document.querySelector<HTMLElement>('.about-frame-dining.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('2');
+      const pillarIndices = [...document.querySelectorAll<HTMLElement>('.about-pillar.reveal')].map(
+        (el) => el.style.getPropertyValue('--reveal-index'),
+      );
+      expect(pillarIndices).toEqual(['1', '2', '3']);
+
+      expect(
+        document.querySelector<HTMLElement>('.reservation-intro.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('0');
+      expect(
+        document.querySelector<HTMLElement>('#reservation-form.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('1');
+      expect(
+        document.querySelector<HTMLElement>('#visit-title.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('0');
+      expect(
+        document.querySelector<HTMLElement>('.visit-details.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('1');
+      expect(
+        document.querySelector<HTMLElement>('.map-placeholder.reveal')?.style.getPropertyValue('--reveal-index'),
+      ).toBe('2');
+
+      const catchCopy = document.querySelector<HTMLElement>('.catch-copy.reveal')!;
+      observerCallback(
+        [{ target: catchCopy, isIntersecting: true } as unknown as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      );
+      expect(catchCopy.classList.contains('is-revealed')).toBe(true);
+      expect(unobserved).toContain(catchCopy);
+
+      // Toggling reduced motion on reveals everything; toggling off never re-hides
+      reduced = true;
+      media.notify('(prefers-reduced-motion: reduce)');
+      const reveals = [...document.querySelectorAll('.reveal')];
+      expect(reveals.every((element) => element.classList.contains('is-revealed'))).toBe(true);
+      expect(document.documentElement.classList.contains('reveal-ready')).toBe(false);
+
+      reduced = false;
+      media.notify('(prefers-reduced-motion: reduce)');
+      expect(reveals.every((element) => element.classList.contains('is-revealed'))).toBe(true);
+    } finally {
+      Object.defineProperty(window, 'IntersectionObserver', {
+        configurable: true,
+        writable: true,
+        value: originalObserver,
+      });
+    }
+  });
+
+  it('permanently reveals an unrevealed .reveal container when focus enters it so blur never re-hides it', () => {
+    const unobserved: Element[] = [];
+    const originalObserver = window.IntersectionObserver;
+
+    class MockRevealObserver implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = '';
+      readonly thresholds = [];
+      constructor(_cb: IntersectionObserverCallback) {}
+      observe() {}
+      unobserve(target: Element) {
+        unobserved.push(target);
+      }
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+    }
+    Object.defineProperty(window, 'IntersectionObserver', {
+      configurable: true,
+      writable: true,
+      value: MockRevealObserver,
+    });
+
+    try {
+      cleanupCallbacks.push(initReveal());
+      const formReveal = document.querySelector<HTMLElement>('#reservation-form.reveal')!;
+      const nameInput = control('name');
+
+      expect(formReveal.classList.contains('is-revealed')).toBe(false);
+      fireEvent.focusIn(nameInput);
+      expect(formReveal.classList.contains('is-revealed')).toBe(true);
+      expect(unobserved).toContain(formReveal);
+
+      fireEvent.focusOut(nameInput);
+      expect(formReveal.classList.contains('is-revealed')).toBe(true);
+    } finally {
+      Object.defineProperty(window, 'IntersectionObserver', {
+        configurable: true,
+        writable: true,
+        value: originalObserver,
+      });
+    }
   });
 });
 
@@ -395,5 +680,22 @@ describe('reservation validation', () => {
     expect(status.classList.contains('error-banner')).toBe(true);
     expect(status.classList.contains('success-banner')).toBe(false);
     expect(failingHook).toHaveBeenCalledOnce();
+  });
+
+  it('shows an explicit error banner synchronously if the booking hook throws', () => {
+    const throwingHook = vi.fn(() => {
+      throw new Error('Booking service offline');
+    });
+    initReservationForm(document, throwingHook, () => new Date(2026, 5, 15));
+    fillValidForm();
+    const form = document.querySelector<HTMLFormElement>('#reservation-form')!;
+    const status = document.querySelector<HTMLElement>('#reservation-status')!;
+    submitForm(form);
+
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect(status.textContent).toContain('could not prepare your reservation request');
+    expect(status.classList.contains('error-banner')).toBe(true);
+    expect(status.classList.contains('success-banner')).toBe(false);
+    expect(throwingHook).toHaveBeenCalledOnce();
   });
 });

@@ -54,12 +54,38 @@ function renderNavigationLinks(): string {
     .join('');
 }
 
+function renderHeroWaveSvg(): string {
+  return `<svg class="hero-wave-svg" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <path d="M0 28 C180 12 360 36 540 22 C720 8 900 34 1080 20 C1260 6 1360 24 1440 16 L1440 48 L0 48 Z" fill="var(--color-wave-crest)" />
+    <path d="M0 36 C240 22 480 42 720 30 C960 18 1200 38 1440 28 L1440 48 L0 48 Z" fill="var(--color-wave-crest)" opacity="0.7" />
+  </svg>`;
+}
+
+function renderStoryFishSvg(): string {
+  return `<svg class="story-fish" viewBox="0 0 96 44" aria-hidden="true" focusable="false">
+    <path d="M22 22 C33 9 54 7 72 18 L88 8 L83 22 L88 36 L72 26 C54 37 33 35 22 22 Z" fill="var(--color-on-primary)" stroke="var(--color-primary)" stroke-width="2" stroke-linejoin="round" />
+    <path d="M44 12 C51 6 59 6 65 13" fill="none" stroke="var(--color-tertiary-light)" stroke-width="2.2" stroke-linecap="round" />
+    <path d="M46 24 C53 27 59 27 65 24" fill="none" stroke="var(--color-tertiary-light)" stroke-width="2" stroke-linecap="round" />
+    <circle cx="33" cy="20" r="2.2" fill="var(--color-primary)" />
+  </svg>`;
+}
+
+function renderStaticPlateFishSvg(): string {
+  return `<svg class="story-fish-static" viewBox="0 0 96 52" aria-hidden="true" focusable="false">
+    <ellipse cx="48" cy="34" rx="40" ry="12" fill="var(--color-primary)" fill-opacity="0.72" stroke="var(--color-tertiary-light)" stroke-width="1.6" />
+    <ellipse cx="48" cy="34" rx="30" ry="8" fill="none" stroke="var(--color-on-primary)" stroke-opacity="0.36" stroke-width="1" />
+    <path d="M22 24 C33 11 54 9 72 20 L86 11 L82 24 L86 37 L72 28 C54 39 33 37 22 24 Z" fill="var(--color-on-primary)" stroke="var(--color-primary)" stroke-width="2" stroke-linejoin="round" />
+    <path d="M44 14 C51 8 59 8 65 15" fill="none" stroke="var(--color-tertiary-light)" stroke-width="2.2" stroke-linecap="round" />
+    <circle cx="33" cy="22" r="2.2" fill="var(--color-primary)" />
+  </svg>`;
+}
+
 function renderMenuItem(item: MenuItem): string {
   const tags = item.tags?.length
     ? `<p class="dish-tags">${item.tags.map((tag) => escapeHtml(tagLabels[tag] ?? tag)).join(' · ')}</p>`
     : '';
 
-  return `<li>
+  return `<li class="reveal">
     <div class="dish-line">
       <p class="dish-name">${escapeHtml(item.name)}</p>
       <span class="dish-price">${escapeHtml(item.price)}</span>
@@ -97,45 +123,59 @@ function renderReservationForm(site: SiteConfig): string {
     .map((time) => `<option value="${escapeHtml(time)}">${escapeHtml(time)}</option>`)
     .join('');
 
-  return `<form id="reservation-form" class="reservation-form" method="post" novalidate aria-labelledby="reservations-title">
+  return `<form id="reservation-form" class="reservation-form reveal" method="post" novalidate aria-labelledby="reservations-title">
     <p class="form-note">All fields are required except notes.</p>
     <div class="form-grid">
       <div class="field">
         <label for="name">Name</label>
-        <input id="name" name="name" type="text" autocomplete="name" required aria-invalid="false" data-error="name-error" />
+        <div class="field-control">
+          <input id="name" name="name" type="text" autocomplete="name" required aria-invalid="false" data-error="name-error" />
+        </div>
         <p id="name-error" class="field-error" hidden></p>
       </div>
       <div class="field">
         <label for="phone">Phone</label>
-        <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required aria-invalid="false" data-error="phone-error" />
+        <div class="field-control">
+          <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required aria-invalid="false" data-error="phone-error" />
+        </div>
         <p id="phone-error" class="field-error" hidden></p>
       </div>
       <div class="field field-full">
         <label for="email">Email</label>
-        <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required aria-invalid="false" data-error="email-error" />
+        <div class="field-control">
+          <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required aria-invalid="false" data-error="email-error" />
+        </div>
         <p id="email-error" class="field-error" hidden></p>
       </div>
       <div class="field">
         <label for="date">Date</label>
-        <input id="date" name="date" type="date" required aria-invalid="false" data-error="date-error" />
+        <div class="field-control">
+          <input id="date" name="date" type="date" required aria-invalid="false" data-error="date-error" />
+        </div>
         <p id="date-error" class="field-error" hidden></p>
       </div>
       <div class="field">
         <label for="time">Time</label>
-        <select id="time" name="time" required aria-invalid="false" data-error="time-error">
-          <option value="">Select a time</option>
-          ${timeOptions}
-        </select>
+        <div class="field-control">
+          <select id="time" name="time" required aria-invalid="false" data-error="time-error">
+            <option value="">Select a time</option>
+            ${timeOptions}
+          </select>
+        </div>
         <p id="time-error" class="field-error" hidden></p>
       </div>
       <div class="field">
         <label for="guests">Guests</label>
-        <input id="guests" name="guests" type="number" min="1" max="${reservations.maxGuests}" step="1" inputmode="numeric" required aria-invalid="false" data-error="guests-error" />
+        <div class="field-control">
+          <input id="guests" name="guests" type="number" min="1" max="${reservations.maxGuests}" step="1" inputmode="numeric" required aria-invalid="false" data-error="guests-error" />
+        </div>
         <p id="guests-error" class="field-error" hidden></p>
       </div>
       <div class="field field-full">
         <label for="notes">Notes (optional)</label>
-        <textarea id="notes" name="notes" rows="4" placeholder="Allergies, accessibility needs or a special occasion"></textarea>
+        <div class="field-control">
+          <textarea id="notes" name="notes" rows="4" placeholder="Allergies, accessibility needs or a special occasion"></textarea>
+        </div>
       </div>
     </div>
     <div class="form-actions">
@@ -166,6 +206,9 @@ export function renderPageHtml(site: SiteConfig, menu: MenuData): string {
     <main>
       <section id="home" class="hero" aria-labelledby="main-content">
         ${renderImage(site.hero, 'hero-image', '100vw', true)}
+        <div class="hero-coastal-layer" aria-hidden="true">
+          <div class="hero-wave-band">${renderHeroWaveSvg()}</div>
+        </div>
         <div class="container hero-content">
           <h1 id="main-content" tabindex="-1">${restaurantName}</h1>
           <p class="hero-tagline">${escapeHtml(site.tagline)}</p>
@@ -176,25 +219,36 @@ export function renderPageHtml(site: SiteConfig, menu: MenuData): string {
         </div>
       </section>
       <section id="catch" class="catch-section" aria-labelledby="catch-title">
-        <div class="container catch-grid reveal">
-          <div class="catch-copy">
+        <div class="container catch-grid" data-reveal-group>
+          <div class="catch-copy reveal">
             <h2 id="catch-title">${escapeHtml(menu.catchOfTheDay.name)}</h2>
             <p class="catch-tag">Catch of the day</p>
             <p class="catch-description">${escapeHtml(menu.catchOfTheDay.description)}</p>
             <p class="catch-price">${escapeHtml(menu.catchOfTheDay.price)}</p>
           </div>
-          ${renderImage(menu.catchOfTheDay, 'catch-image', '(min-width: 768px) 50vw, 100vw')}
+          <div class="catch-media">
+            <div class="catch-image-frame reveal">
+              ${renderImage(menu.catchOfTheDay, 'catch-image', '(min-width: 768px) 50vw, 100vw')}
+              <span class="catch-shimmer" aria-hidden="true"></span>
+            </div>
+            <div class="story-fish-anchor" aria-hidden="true">
+              ${renderStoryFishSvg()}
+              ${renderStaticPlateFishSvg()}
+            </div>
+          </div>
         </div>
       </section>
       <section id="menu" class="section" aria-labelledby="menu-title">
         <div class="container">
-          <h2 id="menu-title" class="section-heading">Menu</h2>
-          <p class="section-intro">Our menu follows the morning boats. Ask the team about today’s landing and any dietary needs.</p>
+          <div class="menu-header" data-reveal-group>
+            <h2 id="menu-title" class="section-heading reveal">Menu</h2>
+            <p class="section-intro reveal">Our menu follows the morning boats. Ask the team about today’s landing and any dietary needs.</p>
+          </div>
           <div class="menu-grid">
             ${menu.categories
               .map(
-                (category) => `<div class="menu-category reveal">
-                  <h3>${escapeHtml(category.title)}</h3>
+                (category) => `<div class="menu-category" data-reveal-group>
+                  <h3 class="reveal">${escapeHtml(category.title)}</h3>
                   <ul class="dish-list" role="list">${category.items.map(renderMenuItem).join('')}</ul>
                 </div>`,
               )
@@ -203,14 +257,18 @@ export function renderPageHtml(site: SiteConfig, menu: MenuData): string {
         </div>
       </section>
       <section id="about" class="section about-section" aria-labelledby="about-title">
-        <div class="container">
-          <h2 id="about-title" class="section-heading">${escapeHtml(site.about.heading)}</h2>
+        <div class="container" data-reveal-group>
+          <h2 id="about-title" class="section-heading reveal">${escapeHtml(site.about.heading)}</h2>
           <div class="about-layout">
-            <div class="about-visuals reveal">
-              ${renderImage(site.about, 'about-coast', '(min-width: 1200px) 25vw, (min-width: 768px) 50vw, 100vw')}
-              ${renderImage(site.diningRoomImage, 'about-dining', '(min-width: 1200px) 25vw, (min-width: 768px) 50vw, 100vw')}
+            <div class="about-visuals">
+              <div class="about-frame about-frame-coast reveal" style="--frame-ratio: ${site.about.width} / ${site.about.height}">
+                ${renderImage(site.about, 'about-coast', '(min-width: 1200px) 25vw, (min-width: 768px) 50vw, 100vw')}
+              </div>
+              <div class="about-frame about-frame-dining reveal" style="--frame-ratio: ${site.diningRoomImage.width} / ${site.diningRoomImage.height}">
+                ${renderImage(site.diningRoomImage, 'about-dining', '(min-width: 1200px) 25vw, (min-width: 768px) 50vw, 100vw')}
+              </div>
             </div>
-            <div class="about-copy">
+            <div class="about-copy" data-reveal-group data-reveal-offset="1">
               <article class="about-pillar reveal">
                 <h3>${escapeHtml(site.about.storyTitle)}</h3>
                 <p>${escapeHtml(site.about.storyBody)}</p>
@@ -228,8 +286,8 @@ export function renderPageHtml(site: SiteConfig, menu: MenuData): string {
         </div>
       </section>
       <section id="reservations" class="section reservations-section" aria-labelledby="reservations-title">
-        <div class="container reservation-layout">
-          <div class="reservation-intro">
+        <div class="container reservation-layout" data-reveal-group>
+          <div class="reservation-intro reveal">
             <h2 id="reservations-title" class="section-heading">${escapeHtml(site.reservations.heading)}</h2>
             <p>${escapeHtml(site.reservations.intro)}</p>
           </div>
@@ -237,10 +295,10 @@ export function renderPageHtml(site: SiteConfig, menu: MenuData): string {
         </div>
       </section>
       <section id="visit" class="section" aria-labelledby="visit-title">
-        <div class="container">
-          <h2 id="visit-title" class="section-heading">${escapeHtml(site.visit.heading)}</h2>
+        <div class="container" data-reveal-group>
+          <h2 id="visit-title" class="section-heading reveal">${escapeHtml(site.visit.heading)}</h2>
           <div class="visit-layout">
-            <div class="visit-details">
+            <div class="visit-details reveal">
               <div class="visit-block">
                 <h3>Our address</h3>
                 <address>${renderAddress(site)}</address>

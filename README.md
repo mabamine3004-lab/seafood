@@ -55,3 +55,10 @@ The form validates and normalizes the request in `src/client/reservation.ts`. It
 ## Visual system
 
 `DESIGN.md` is the source of truth for the coastal editorial direction. `src/styles/tokens.css` maps its palette, typography, spacing, radii and motion values to CSS custom properties. Add or change tokens there rather than introducing one-off visual values.
+
+### Animations and motion tokens
+
+All durations, delays, easing curves, parallax travel caps, stagger intervals, wave parameters and sea-to-plate waypoints live in `DESIGN.md` and are exposed via `--motion-*` custom properties in `src/styles/tokens.css`. Motion in `src/styles/main.css` animates only `transform` and `opacity`.
+
+- **Scroll-driven coastal motion (`src/client/motion.ts`)**: `initCoastalMotion` selects CSS Scroll-Driven Animations (`view-timeline` / `animation-timeline` / `timeline-scope`) when supported, falls back to an event-driven `requestAnimationFrame` driver that pauses automatically when off-screen or when `document.hidden` is true, and falls back to a static state if neither driver is available.
+- **Reduced motion**: When `prefers-reduced-motion: reduce` is active at load or toggled dynamically, non-essential motion is disabled, all reveal targets remain visible without re-hiding, and the travelling sea-to-plate fish is replaced by a static inline-SVG fish-on-plate illustration on Catch of the Day.

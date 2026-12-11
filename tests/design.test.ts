@@ -4,6 +4,23 @@ import { describe, expect, it } from 'vitest';
 
 const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../src/styles/main.css', import.meta.url), 'utf8');
+const designMd = readFileSync(new URL('../DESIGN.md', import.meta.url), 'utf8');
+
+function extractYamlSection(sectionName: string): Record<string, string> {
+  const frontMatter = designMd.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+  const sectionMatch = frontMatter.match(
+    new RegExp(`^${sectionName}:\\n((?:  [^\\n]*\\n?)*)`, 'm'),
+  );
+  const block = sectionMatch?.[1] ?? '';
+  const result: Record<string, string> = {};
+  for (const line of block.split('\n')) {
+    const match = /^  ([a-z0-9-]+):\s*(.+)$/.exec(line);
+    if (match) {
+      result[match[1]] = match[2].replace(/^"|"$/g, '').trim();
+    }
+  }
+  return result;
+}
 
 function ruleBody(selector: string, source = styles): string {
   const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -45,5 +62,109 @@ describe('approved design refinements', () => {
     expect(ruleBody('.hero h1')).toContain(
       'font-size: clamp(var(--text-hero-compact), 6vw, var(--text-hero));',
     );
+  });
+
+  it('maps every DESIGN.md motion token and decorative color token into tokens.css', () => {
+    const rootTokens = ruleBody(':root', tokens);
+    const colors = extractYamlSection('colors');
+    const motion = extractYamlSection('motion');
+
+    expect(colors['shimmer-highlight']).toBeTruthy();
+    expect(colors['wave-crest']).toBeTruthy();
+    expect(rootTokens).toContain('--color-shimmer-highlight:');
+    expect(rootTokens).toContain('--color-wave-crest:');
+
+    const motionKeys = Object.keys(motion);
+    expect(motionKeys.length).toBeGreaterThan(30);
+    for (const key of motionKeys) {
+      expect(rootTokens, `Missing --motion-${key} in tokens.css`).toContain(`--motion-${key}:`);
+    }
+  });
+
+  it('animates only transform and opacity across all transitions and keyframes', () => {
+    const transitions = [...styles.matchAll(/transition\s*:\s*([^;]+);/g)].map((m) => m[1].trim());
+    expect(transitions.length).toBeGreaterThan(0);
+
+    for (const value of transitions) {
+      if (value === 'none') {
+        continue;
+      }
+      const segments = value.split(',').map((segment) => segment.trim());
+      for (const segment of segments) {
+        const property = segment.split(/\s+/)[0];
+        expect(['transform', 'opacity']).toContain(property);
+      }
+    }
+
+    expect(styles).not.toMatch(/transition\s*:\s*[^;]*(?:color|background|border|width|height|box-shadow|filter|\ball\b)/);
+
+    const keyframeMatches = [...styles.matchAll(/@keyframes\s+([a-z0-9-]+)\s*\{([\s\S]*?)\n\s*\}/g)];
+    expect(keyframeMatches.length).toBeGreaterThan(5);
+    for (const [, name, body] of keyframeMatches) {
+      const properties = [...body.matchAll(/([a-z-]+)\s*:\s*[^;]+;/g)].map((m) => m[1]);
+      expect(properties.length, `Expected animated properties in @keyframes ${name}`).toBeGreaterThan(0);
+      for (const prop of properties) {
+        expect(['transform', 'opacity']).toContain(prop);
+      }
+    }
+  });
+
+  it('uses centralized motion tokens with no hardcoded durations or curves in main.css', () => {
+    expect(styles).not.toMatch(/:\s*[^;]*\b\d+(?:\.\d+)?m?s\b/);
+    expect(styles).not.toContain('cubic-bezier(');
+    expect(styles).not.toContain('infinite');
+
+    const motion = extractYamlSection('motion');
+    const heroDuration = Number.parseFloat(motion['hero-entrance-duration']);
+    const heroActionsDelay = Number.parseFloat(motion['hero-stagger-actions']);
+    expect(heroDuration + heroActionsDelay).toBeLessThanOrEqual(1000);
+  });
+
+  it('guards scroll timelines with @supports, cancels entrance/reveal delays on focus, and honors reduced motion', () => {
+    expect(styles).toContain(
+      '@supports ((animation-timeline: view()) and (animation-range: entry 0% entry 100%) and (timeline-scope: --hero-tl))',
+    );
+    expect(styles).toContain(
+      ':is(#main-content, .hero-tagline, .hero-actions):is(:focus, :focus-visible, :focus-within)',
+    );
+    expect(styles).toContain('.reveal-ready .reveal:is(:focus, :focus-visible, :focus-within)');
+    expect(styles).toContain('.catch-image-frame.is-revealed .catch-shimmer');
+    expect(styles).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.story-fish-static\s*\{[^}]*display:\s*block;/);
+
+    const timelineRules = [...styles.matchAll(/\{([^{}]*animation-timeline:[^{}]*)\}/g)];
+    expect(timelineRules.length).toBeGreaterThanOrEqual(8);
+    for (const [, body] of timelineRules) {
+      const animationIndex = body.indexOf('animation:');
+      const timelineIndex = body.indexOf('animation-timeline:');
+      const rangeIndex = body.indexOf('animation-range:');
+      expect(animationIndex).toBeGreaterThanOrEqual(0);
+      expect(timelineIndex).toBeGreaterThan(animationIndex);
+      expect(rangeIndex).toBeGreaterThan(animationIndex);
+    }
+  });
+
+  it('keeps hero permanently settled once focused/ended, orders :active after :hover, and avoids double underlines on contact/footer links', () => {
+    const heroSettledRule = ruleBody(
+      '.hero.is-hero-settled :is(#main-content, .hero-tagline, .hero-actions), :is(#main-content, .hero-tagline, .hero-actions):is(:focus, :focus-visible, :focus-within)',
+    );
+    expect(heroSettledRule).toContain('animation: none;');
+    expect(heroSettledRule).toContain('opacity: 1;');
+    expect(heroSettledRule).toContain('transform: none;');
+
+    const hoverIndex = styles.indexOf('.button:hover,\n  .menu-toggle:hover');
+    const activeIndex = styles.indexOf('.button:active,\n  .menu-toggle:active');
+    const reducedIndex = styles.indexOf('@media (prefers-reduced-motion: reduce)');
+    expect(hoverIndex).toBeGreaterThan(-1);
+    expect(activeIndex).toBeGreaterThan(hoverIndex);
+    expect(reducedIndex).toBeGreaterThan(activeIndex);
+    expect(ruleBody('.button:hover, .menu-toggle:hover')).toContain(
+      'translate3d(0, calc(-1 * var(--motion-lift-distance)), 0)',
+    );
+    expect(ruleBody('.button:active, .menu-toggle:active')).toContain(
+      'scale(var(--motion-press-scale))',
+    );
+
+    expect(styles).not.toContain('.contact-links a::after');
+    expect(styles).not.toContain('.footer-list a::after');
   });
 });
