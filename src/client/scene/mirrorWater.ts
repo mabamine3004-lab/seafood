@@ -147,7 +147,7 @@ void main() {
   vec3 finalColor = mix(waterBase, reflected.rgb, reflMix);
 
   float edgeX = smoothstep(0.0, 0.22, vPlaneUv.x) * smoothstep(1.0, 0.78, vPlaneUv.x);
-  float edgeY = smoothstep(0.0, 0.24, vPlaneUv.y) * smoothstep(1.0, 0.76, vPlaneUv.y);
+  float edgeY = smoothstep(0.0, 0.24, vPlaneUv.y) * smoothstep(1.0, 0.55, vPlaneUv.y);
   float alpha = edgeX * edgeY * uOpacity;
 
   gl_FragColor = vec4(finalColor, alpha);

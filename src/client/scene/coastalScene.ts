@@ -584,6 +584,7 @@ export async function mountCoastalScene(
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
+  renderer.transmissionResolutionScale = 0.5;
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(
@@ -995,6 +996,9 @@ export async function mountCoastalScene(
 
   canvasEl.addEventListener('webglcontextlost', onContextLost);
 
+  const safetyNetDisabled =
+    new URLSearchParams(win.location?.search ?? '').get('sceneSafetyNet') === 'off';
+
   adaptiveResolution = createAdaptiveResolutionController({
     rawDpr: win.devicePixelRatio || 1,
     viewportWidth: win.innerWidth || initialWidth,
@@ -1013,7 +1017,7 @@ export async function mountCoastalScene(
       underwaterFinale?.resize(camera, nextScale);
     },
     onPerformanceFallback() {
-      if (destroyed) {
+      if (destroyed || safetyNetDisabled) {
         return;
       }
       if (onPerformanceFallback) {

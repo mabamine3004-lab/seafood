@@ -91,6 +91,7 @@ export function createAdaptiveResolutionController(
     skipWarmup = true;
     windowFrames = 0;
     windowElapsedSec = 0;
+    lowFpsSustainedSec = 0;
   };
 
   return {
