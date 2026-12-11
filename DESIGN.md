@@ -1,25 +1,34 @@
 ---
 version: alpha
 name: Salt & Tide Coastal Editorial
-description: Design system for a coastal seafood restaurant website pairing deep sea ink, foam and sand neutrals, and burnt coral with Newsreader serif headings and DM Sans body typography.
+description: v2.0.0 design system for an immersive 3D coastal seafood restaurant website, pairing Abyssal Midnight, Deep Sea Ink, Limestone Chalk, Warm Shell Sand, and Burnt Coral with Newsreader serif headings, DM Sans body typography, and Three.js sea-to-plate 3D scene tokens.
 colors:
+  primary-deep: "#071724"
   primary: "#0D2235"
-  primary-container: "#16344E"
-  primary-frosted: "rgba(13, 34, 53, 0.96)"
-  primary-scrim: "rgba(13, 34, 53, 0.88)"
-  primary-transparent: "rgba(13, 34, 53, 0)"
-  on-primary: "#F7F9FA"
+  primary-container: "#143047"
+  primary-frosted: "rgba(7, 23, 36, 0.94)"
+  primary-scrim: "rgba(7, 23, 36, 0.88)"
+  primary-transparent: "rgba(7, 23, 36, 0)"
+  on-primary: "#F6F7F5"
   secondary: "#465A69"
   on-secondary: "#FFFFFF"
   tertiary: "#B83E25"
   tertiary-hover: "#9C321C"
   on-tertiary: "#FFFFFF"
   tertiary-light: "#F3A18B"
-  shimmer-highlight: "rgba(247, 249, 250, 0.18)"
-  wave-crest: "rgba(227, 235, 239, 0.24)"
-  surface: "#F7F9FA"
+  accent-sea: "#0E6E6C"
+  sea-surface: "#0E4A5C"
+  sea-refraction: "#2D8EA0"
+  sea-caustic: "rgba(182, 232, 240, 0.28)"
+  light-key-warm: "#FFF1DC"
+  light-sky-fill: "#8BB8D4"
+  light-sea-bounce: "#0B1F30"
+  light-rim-coastal: "#52A6B8"
+  stage-seam: "rgba(227, 235, 239, 0.14)"
+  shimmer-highlight: "rgba(246, 247, 245, 0.16)"
+  surface: "#F6F7F5"
   surface-warm: "#EFE9DF"
-  surface-mist: "#E3EBEF"
+  surface-mist: "#E2EBEF"
   surface-card: "#FFFFFF"
   on-surface: "#0D2235"
   on-surface-variant: "#465A69"
@@ -36,13 +45,13 @@ colors:
 typography:
   hero-display:
     fontFamily: Newsreader
-    fontSize: 4.75rem
+    fontSize: 5.25rem
     fontWeight: 500
-    lineHeight: 1.02
-    letterSpacing: -0.025em
+    lineHeight: 0.98
+    letterSpacing: -0.03em
   hero-display-compact:
     fontFamily: Newsreader
-    fontSize: 2.75rem
+    fontSize: 2.875rem
     fontWeight: 500
     lineHeight: 1.02
     letterSpacing: -0.025em
@@ -115,6 +124,8 @@ spacing:
   control-padding: 14px
   input-padding: 12px
   prose-measure: 640px
+  hero-copy-max: 544px
+  catch-stage-min-height: 260px
   border-thin: 1px
   focus-ring: 2px
   focus-offset: 2px
@@ -141,73 +152,38 @@ motion:
   press-distance: 1px
   press-scale: 0.985
   hover-opacity: 0.86
-  parallax-sea-cap: 48px
-  parallax-sea-bleed: 48px
-  parallax-wave-cap: 16px
-  parallax-copy-cap: -24px
   parallax-about-cap: 16px
   parallax-about-secondary-cap: 22px
   parallax-about-bleed: 24px
-  wave-band-top: 51svh
-  wave-band-height: 40px
-  wave-resting-opacity: 0.42
-  wave-leap-opacity: 0.82
-  wave-leap-lift: -8px
-  wave-leap-scale: 1.06
-  fish-plate-x: 50%
-  fish-plate-y: 56%
-  fish-size-desktop: 84px
-  fish-size-tablet: 68px
-  fish-size-compact: 52px
-  fish-compact-scale: 0.9
-  fish-wide-p0-x-desktop: -6vw
-  fish-wide-p0-y-desktop: -102svh
-  fish-wide-p0-rot-desktop: -14deg
-  fish-wide-p25-x-desktop: -2vw
-  fish-wide-p25-y-desktop: -86svh
-  fish-wide-p25-rot-desktop: 10deg
-  fish-wide-p50-x-desktop: 2vw
-  fish-wide-p50-y-desktop: -60svh
-  fish-wide-p50-rot-desktop: 22deg
-  fish-wide-p75-x-desktop: 2.5vw
-  fish-wide-p75-y-desktop: -30svh
-  fish-wide-p75-rot-desktop: 14deg
-  fish-wide-p0-x-tablet: 0px
-  fish-wide-p0-y-tablet: -68svh
-  fish-wide-p0-rot-tablet: -14deg
-  fish-wide-p25-x-tablet: 5vw
-  fish-wide-p25-y-tablet: -56svh
-  fish-wide-p25-rot-tablet: 10deg
-  fish-wide-p50-x-tablet: 11vw
-  fish-wide-p50-y-tablet: -40svh
-  fish-wide-p50-rot-tablet: 20deg
-  fish-wide-p75-x-tablet: 5vw
-  fish-wide-p75-y-tablet: -20svh
-  fish-wide-p75-rot-tablet: 12deg
-  fish-compact-p0-x: 16vw
-  fish-compact-p0-y: -108svh
-  fish-compact-p25-x: 22vw
-  fish-compact-p25-y: -112svh
-  fish-compact-p28-x: 20vw
-  fish-compact-p28-y: -108svh
-  fish-compact-p31-x: 18vw
-  fish-compact-p31-y: -100svh
-  fish-compact-p41-x: 14vw
-  fish-compact-p41-y: -62svh
-  fish-compact-p44-x: 10vw
-  fish-compact-p44-y: -60svh
-  fish-compact-p50-x: 6vw
-  fish-compact-p50-y: -60svh
-  fish-compact-p75-x: -8vw
-  fish-compact-p75-y: -59svh
-  fish-compact-p78-x: -9vw
-  fish-compact-p78-y: -58svh
-  fish-compact-p81-x: -8vw
-  fish-compact-p81-y: -54svh
-  fish-compact-p91-x: -4vw
-  fish-compact-p91-y: -8svh
-  fish-compact-p94-x: -2vw
-  fish-compact-p94-y: -4svh
+  scene-fade-in-duration: 520ms
+  scene-idle-timeout: 1500ms
+  scene-load-timeout: 20000ms
+  scene-dpr-max: 2
+  scene-camera-fov: 38
+  scene-camera-near: 0.1
+  scene-camera-far: 45
+  scene-camera-hero-z: 6.2
+  scene-camera-catch-z: 5.0
+  scene-camera-y: 0.15
+  scene-exposure: 1.08
+  scene-env-intensity: 0.72
+  scene-key-intensity: 2.6
+  scene-hemi-intensity: 0.9
+  scene-rim-intensity: 1.4
+  scene-shadow-intensity: 0.65
+  scene-fish-roughness: 0.34
+  scene-fish-clearcoat: 0.55
+  scene-plate-roughness: 0.32
+  scene-water-roughness: 0.12
+  scene-water-fresnel: 0.45
+  scene-caustic-strength: 0.28
+  scene-scroll-damping: 7.5
+  scene-swim-frequency: 3.4
+  scene-swim-amplitude: 0.14
+  scene-journey-water-exit-start: 0.22
+  scene-journey-water-exit-end: 0.58
+  scene-journey-arc-peak: 0.48
+  scene-journey-plate-settle: 0.88
   ease-out: "cubic-bezier(0.22, 1, 0.36, 1)"
   ease-in-out: "cubic-bezier(0.4, 0, 0.2, 1)"
   linear: "linear"
@@ -220,12 +196,33 @@ components:
     textColor: "{colors.on-primary}"
     typography: "{typography.label-sm}"
     padding: 16px
+  coastal-story-band:
+    backgroundColor: "{colors.primary-deep}"
+    textColor: "{colors.on-primary}"
+  coastal-canvas-stage:
+    backgroundColor: "{colors.primary-transparent}"
+  coastal-seam-divider:
+    backgroundColor: "{colors.stage-seam}"
+  coastal-sea-accent:
+    backgroundColor: "{colors.accent-sea}"
+  scene-ocean-material:
+    backgroundColor: "{colors.sea-surface}"
+  scene-ocean-refraction:
+    backgroundColor: "{colors.sea-refraction}"
+  scene-caustic-shimmer:
+    backgroundColor: "{colors.sea-caustic}"
+  scene-key-light:
+    backgroundColor: "{colors.light-key-warm}"
+  scene-sky-light:
+    backgroundColor: "{colors.light-sky-fill}"
+  scene-sea-bounce:
+    backgroundColor: "{colors.light-sea-bounce}"
+  scene-rim-light:
+    backgroundColor: "{colors.light-rim-coastal}"
   hero-scrim:
     backgroundColor: "{colors.primary-scrim}"
   hero-scrim-clear:
     backgroundColor: "{colors.primary-transparent}"
-  hero-wave-band:
-    backgroundColor: "{colors.wave-crest}"
   button-primary:
     backgroundColor: "{colors.tertiary}"
     textColor: "{colors.on-tertiary}"
@@ -246,6 +243,10 @@ components:
     textColor: "{colors.on-primary}"
     rounded: "{rounded.sm}"
     padding: 32px
+  catch-stage:
+    backgroundColor: "{colors.primary}"
+    rounded: "{rounded.xs}"
+    padding: 0px
   catch-shimmer:
     backgroundColor: "{colors.shimmer-highlight}"
   catch-tag:
@@ -253,10 +254,6 @@ components:
     textColor: "{colors.tertiary-light}"
     typography: "{typography.label-sm}"
     padding: 4px
-  story-fish:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.tertiary-light}"
-    rounded: "{rounded.none}"
   section-warm:
     backgroundColor: "{colors.surface-warm}"
     textColor: "{colors.on-surface}"
@@ -293,99 +290,102 @@ components:
 
 ## Overview
 
-Salt & Tide is an editorial coastal hospitality design system built for a seafood restaurant marketing website. Rather than relying on nautical clichés (rope borders, pastel stripes, or generic beige-and-rust palettes), it pairs **Deep Sea Ink** (`#0D2235`) with **Foam White** (`#F7F9FA`), **Warm Sand** (`#EFE9DF`), and a single deliberate **Burnt Coral** (`#B83E25`) accent.
+Salt & Tide v2.0.0 is an editorial coastal hospitality design system built around a continuous, real-time 3D sea-to-plate centerpiece rather than flat decorative icons or disconnected dish photography. It frames a realistic Three.js coastal scene—a wild fish swimming through sunlit Atlantic swells before arriving onto a garnished ceramic plate in Catch of the Day—inside calm, restrained architectural typography and generous coastal spacing.
 
-The chosen macrostructure is **Split Studio**, pairing full-bleed edge-to-edge coastal photography in the opening viewport with asymmetric editorial grids, scroll-linked coastal storytelling, and generous section seams below the fold. This system synthesizes patterns from four curated Inspo references:
+The chosen macrostructure is **Marquee Hero + Continuous Spatial Stage**: a full-bleed dark coastal viewport opens directly into live ocean atmosphere with left-weighted editorial typography and an unobstructed spatial corridor on the right, transitioning seamlessly into Catch of the Day within one shared WebGL stage before giving way to luminous Limestone Chalk and Warm Shell Sand editorial bands below. This direction synthesizes patterns from four curated Inspo references:
 
-1. **Mirazur (`https://mirazur.fr`)** — Coastal horizon full-bleed hero framing, refined serif display typography paired with a light geometric sans, and serene slate-blue and warm sand tonal balance.
-2. **Atomix (`https://atomixnyc.com`)** — Understated fine-dining restraint, deep moody ink surfaces balanced by warm coral accents, and uncluttered top-level navigation.
-3. **Blue Bottle Coffee (`https://bluebottlecoffee.com`)** — Crisp 4px/8px structural spacing rhythm, hairline editorial dividers, and high-contrast typographic hierarchy without nested card clutter.
-4. **BIG (`https://big.dk`)** — Layered spatial pacing between large-format photography and calm editorial typography, plus crisp `150ms–180ms` ease-out/ease-in-out motion discipline.
+1. **Mirazur (`https://mirazur.fr`)** — Transitional serif display typography with high optical contrast, serene slate-coastal negative space, and unhurried culinary composure.
+2. **Atomix (`https://atomixnyc.com`)** — Deep fine-dining atmospheric grounds balanced by understated coral accents and uncluttered single-line navigation.
+3. **Belmond (`https://belmond.com`)** — Deep marine teal and navy horizon layering (`#0E6E6C` / `#0D2235`) paired with calm, generous section pacing.
+4. **Flos (`https://flos.com`)** — Sculptural hero lighting on dark ground where the physical subject commands open negative space opposite crisp, concise left-aligned copy.
 
 ## Colors
 
-Every color role is calibrated for WCAG AA contrast (`>= 4.5:1` for normal text, `>= 3:1` for large text and UI boundaries).
+Every foreground and UI color role meets WCAG 2.1 AA contrast (`>= 4.5:1` for normal text, `>= 3:1` for large text, focus rings, and control boundaries).
 
-- **Deep Sea Ink (`#0D2235` / `primary`)**: Primary ink for headings and body copy on light grounds, and the surface background for the highlighted Catch of the Day band and site footer.
-- **Abyssal Navy (`#16344E` / `primary-container`)**: Elevated dark surface for subtle contrast within dark sections and hover states.
-- **Foam White (`#F7F9FA` / `surface`)**: Primary page canvas, providing a cool, luminous coastal ground.
-- **Warm Sand (`#EFE9DF` / `surface-warm`)**: Alternating editorial background for the About and Reservations bands, creating clear rhythm without heavy borders.
-- **Sea Mist (`#E3EBEF` / `surface-mist`)**: Subtle architectural fill for the map placeholder and muted secondary containers.
-- **Coastal Slate (`#465A69` / `secondary`)**: Secondary prose, opening hours, and dish descriptions (`6.7:1` on Foam White, `5.9:1` on Warm Sand).
-- **Burnt Coral (`#B83E25` / `tertiary`)**: Single warm accent used for the primary `"Book a table"` / `"Request reservation"` CTA buttons, light-ground dietary emphasis, reservation focus accent bar, and focus rings on light surfaces (`5.6:1` with white text; `5.3:1` on Foam White; `4.67:1` on Warm Sand). It is not used for focus rings on dark ink, where its contrast is only `2.9:1`.
-- **Soft Coral (`#F3A18B` / `tertiary-light`)**: Light coral tint used for `"catch of the day"` text markers, inline accents, the decorative fish/plate illustration highlights, and every focus ring on Deep Sea Ink (`#0D2235`) surfaces, including the sticky header, mobile drawer, hero, Catch of the Day, and footer (`7.9:1` contrast).
-- **Decorative Translucent Layers (`shimmer-highlight` & `wave-crest`)**: `rgba(247, 249, 250, 0.18)` for the finite one-shot Catch of the Day shimmer highlight and `rgba(227, 235, 239, 0.24)` for the middle coastal wave crest silhouette in the hero ocean band. Neither carries readable text or interactive bounds.
-- **Harbor Slate (`#637786` / `outline`)** & **Hairline Mist (`#C9D4DC` / `outline-variant`)**: Form field boundaries (`>= 4.4:1`) and `1px` menu row dividers.
-- **Semantic Status**: **Signal Crimson (`#B3261E`)** / `#FDECEC` for validation errors and **Kelp Green (`#146C43`)** / `#ECF6F0` (`#0B462B` text) for the reservation request confirmation state.
+- **Abyssal Midnight (`#071724` / `primary-deep`)**: Deep coastal ground for the unified `.coastal-story-band` (`#home` + `#catch`), giving the 3D ocean surface, specular highlights, and ceramic plate crisp figure-ground depth.
+- **Deep Sea Ink (`#0D2235` / `primary`)**: Primary dark ink on light grounds, footer surface, Catch of the Day container tone, and secondary hero button ground (`14.6:1` with `#F6F7F5`).
+- **Pelagic Slate (`#143047` / `primary-container`)**: Elevated dark surface for hover states and subtle tonal separation inside dark coastal bands.
+- **Limestone Chalk (`#F6F7F5` / `surface` & `on-primary`)**: Luminous coastal off-white for the Menu and Visit Us grounds and primary ink across dark marine surfaces (`16.7:1` on `#071724`, `14.6:1` on `#0D2235`).
+- **Warm Shell Sand (`#EFE9DF` / `surface-warm`)**: Alternating warm neutral band for About and Reservations, establishing clear vertical cadence without heavy card frames.
+- **Sea Mist (`#E2EBEF` / `surface-mist`)**: Architectural fill for the coastal map figure and secondary muted blocks.
+- **Coastal Slate (`#465A69` / `secondary`)**: Secondary dish descriptions, metadata, and opening hours (`6.6:1` on `#F6F7F5`, `5.9:1` on `#EFE9DF`).
+- **Burnt Coral (`#B83E25` / `tertiary`)**: Deliberate primary CTA accent (`"Book a table"`, `"Request reservation"`), dietary callouts on light surfaces, reservation focus accent bar, and focus rings on light grounds (`5.6:1` with `#FFFFFF`, `5.2:1` on `#F6F7F5`, `4.67:1` on `#EFE9DF`). Never used for focus rings on dark ink, where contrast drops to `2.9:1`.
+- **Soft Coral (`#F3A18B` / `tertiary-light`)**: Dark-surface `"Catch of the day"` marker and every `:focus-visible` ring across dark surfaces (skip link, header, drawer, hero, Catch of the Day, and footer, achieving `7.9:1` on `#0D2235` and `9.1:1` on `#071724`).
+- **Marine & 3D Lighting Palette (`accent-sea`, `sea-*`, `light-*`)**: Tidal Teal (`#0E6E6C`), Ocean Surface (`#0E4A5C`), Refraction Highlight (`#2D8EA0`), and Caustic Shimmer (`rgba(182, 232, 240, 0.28)`) govern the 3D ocean material and Fresnel refraction; Warm Coastal Key (`#FFF1DC`), Sky Fill (`#8BB8D4`), Sea Bounce (`#0B1F30`), and Coastal Rim (`#52A6B8`) drive the three-point PBR lighting rig.
+- **Architectural & Semantic Neutrals**: Harbor Slate (`#637786` / `outline`), Hairline Mist (`#C9D4DC` / `outline-variant`), Stage Seam (`rgba(227, 235, 239, 0.14)`), Shimmer Highlight (`rgba(246, 247, 245, 0.16)`), Signal Crimson (`#B3261E` / `#FDECEC`), and Kelp Green (`#146C43` / `#ECF6F0`).
 
 ## Typography
 
 Typography enforces a strict **2-family** pairing and **3-size body discipline** below the hero:
 
-- **Headings (`Newsreader`)**: High-craft editorial serif with variable optical sizing. Used for the hero `<h1>` (`clamp(2.75rem, 6vw, 4.75rem)`, spanning `44px` to a desktop maximum of `76px`, `-0.025em` tracking), navbar wordmark (`22px`, weight `600`), section `<h2>` headings (`36px`), menu category `<h3>` headings (`24px`, weight `600` with a hairline underline), and About / Visit pillar `<h3>` headings (`18px`, weight `600`). The `22px` wordmark and `24px` menu category headings are explicit exceptions to the prohibition on intermediate `20px–24px` body heading sizes; dish names remain `18px` DM Sans so categories retain a clear hierarchy.
-- **Body & UI (`DM Sans`)**: Clean, open geometric-humanist sans used in exactly two sizes below the hero: `18px` (`body-base` / `body-strong`) for all prose, dish names, descriptions, nav links, and form inputs (`<= 65ch` prose width), and `14px` (`meta-sm` / `label-sm`) for prices (`font-variant-numeric: tabular-nums`), dietary tags, hours, and validation feedback.
-- **Sentence case**: All headings, navigation links, buttons, and category titles use sentence case. No tracked-out `ALL CAPS` micro-labels or `< 13px` text above the fold.
+- **Headings (`Newsreader`)**: High-craft editorial serif with variable optical sizing (`6..72`). Hero `<h1>` scales smoothly via `clamp(var(--text-hero-compact), 6vw, var(--text-hero))` (`46px` to `84px` max, `-0.03em` tracking, `0.98` line-height) for commanding opening presence without overflowing the left clearing. Below the hero: navbar wordmark (`22px`, weight `600`), section `<h2>` headings (`36px`, weight `500`), menu category `<h3>` headings (`24px`, weight `600`), and About/Visit pillar `<h3>` headings (`18px`, weight `600`). The `22px` wordmark and `24px` menu category headings are the explicit exceptions to the 3-size body rule; dish names remain `18px` DM Sans so categories read as clear editorial anchors.
+- **Body & UI (`DM Sans`)**: Clean humanist sans in two body sizes below the hero: `18px` (`body-base` / `body-strong`) for prose (`<= 65ch`), dish names, descriptions, nav links, and form inputs, and `14px` (`meta-sm` / `label-sm`) for prices (`font-variant-numeric: tabular-nums`), dietary labels, opening hours, and form validation feedback.
+- **Sentence case**: All headings, navigation links, buttons, and dish categories use sentence case. Zero `ALL CAPS` micro-labels and zero `< 13px` text anywhere.
 
 ## Layout
 
-- **Container**: Centered max-width column of `1200px` (`75rem`) with `24px` horizontal padding on mobile and `48px` from `768px`, so content never touches viewport edges at `375px`, `390px`, `768px`, or `1280px`.
-- **Vertical Rhythm**: Generous editorial seams of `64px` on mobile and `96px` from `768px`, declared on section vertical padding separately from container horizontal padding.
-- **Responsive Grids**:
-  - `375px` & `390px` (mobile): Single-column stack; sticky header with wordmark + accessible hamburger drawer button; menu items stack dish name, price, description, and readable tags cleanly with zero horizontal overflow.
-  - `768px` (tablet): 2-column menu category grid and asymmetric 2-column About / Visit layouts.
-  - `1280px` (desktop): Full-bleed `100svh` hero (`y = 0`), single-line compact sticky header, editorial 2-column menu layout (`1fr 1fr` with `48px` gutter), split Catch of the Day showcase, and 2-column Reservations / Visit grid.
+- **Continuous Coastal 3D Band (`.coastal-story-band`)**: `#home` and `#catch` share one dark marine wrapper containing a single sticky `100svh` WebGL stage (`z-index: 1`) behind localized readability scrims (`z-index: 2`) and foreground copy (`z-index: 3`).
+  - **Desktop (`>= 1200px`) & Tablet (`>= 768px`)**: Hero copy (`<h1>`, one-line tagline, primary/secondary CTAs) anchors into the lower-left clearing (`max-width: 544px`), keeping the upper and right coastal ocean (`~52%` viewport width) unobstructed for the swimming 3D fish. In `#catch`, `.catch-copy` stays in the left column while `.catch-stage` occupies the right column, projecting its live DOM bounding rect into Three.js world space so the 3D ceramic plate and landed fish sit cleanly inside `.catch-stage`.
+  - **Mobile (`375px` & `390px`)**: Hero copy anchors cleanly in the lower half with a localized bottom scrim while the upper `42%` ocean stage frames the swimming fish; `#catch` stacks `.catch-copy` above a `>= 260px`-tall `.catch-stage` container so the 3D plate never touches text, prices, or buttons.
+- **Container & Vertical Rhythm**: Centered `1200px` (`75rem`) column with `24px` horizontal gutter on mobile and `48px` from `768px`, paired with `64px` / `96px` section vertical padding declared separately from container `padding-inline`.
+- **Below-the-Fold Editorial Grids**: 2-column Menu grid from `768px`, 2-column asymmetric About & Visit grids from `768px`, and 2-column Reservations layout from `1200px`. Zero horizontal overflow (`scrollWidth <= clientWidth`) at `375`, `390`, `768`, and `1280` px.
 
 ## Elevation & Depth
 
-Depth relies on **tonal surface alternation** (`#F7F9FA` → `#0D2235` → `#F7F9FA` → `#EFE9DF`), crisp `1px` architectural hairlines (`#C9D4DC`), and calibrated scroll-linked depth in the hero and About photographs rather than heavy drop shadows. Only the scrolled sticky header and mobile navigation drawer use subtle surface backdrop separation (`rgba(13, 34, 53, 0.96)` with `backdrop-filter: blur(8px)`).
+- **Spatial Layering inside `.coastal-story-band`**:
+  - `z-index: 0`: Static hero coastal poster `<img>` (`fetchpriority="high"`, `opacity: 1` at initial paint for sub-second mobile LCP).
+  - `z-index: 1`: Single sticky WebGL `<canvas>` (`aria-hidden="true"`, `pointer-events: none`), fading in cleanly via `opacity` (`520ms`) only after models decode and `compileAsync` completes.
+  - `z-index: 2`: Localized directional edge scrims (`primary-scrim` to `primary-transparent`) ensuring WCAG AA contrast behind hero copy without darkening the open 3D water corridor.
+  - `z-index: 3`: Foreground hero typography, CTAs, `#catch` copy, and static fallback visual inside `.catch-stage`.
+  - `z-index: 10`: Sticky `.site-header` (`rgba(7, 23, 36, 0.94)` frosted backdrop on scroll).
+  - `z-index: 20`: `.skip-link` on keyboard focus.
+- **Below the Fold**: Depth relies on crisp tonal alternation (`#071724` → `#F6F7F5` → `#EFE9DF` → `#F6F7F5` → `#0D2235`), `1px` `#C9D4DC` hairlines, and clipped scroll depth in About frames rather than heavy drop shadows.
 
 ## Shapes
 
 Restrained **architectural crispness**:
-- Buttons, form inputs, status banners, and featured containers use a subtle `4px` radius (`rounded.sm`).
-- Photographs and editorial dividers use `0px` (`rounded.none`) or `2px` (`rounded.xs`) for clean magazine-like framing.
-- No rounded pill badges or floating sticker chips over photography.
+- Buttons, inputs, reservation form surface, map container, and status banners use `4px` (`rounded.sm`).
+- Photographs and `.catch-stage` use `0px` (`rounded.none`) or `2px` (`rounded.xs`).
+- Zero floating pill chips, zero HUD badges, zero orbit-control toolbars, and zero arcade overlays over the 3D scene.
 
 ## Motion & Micro-interaction
 
-Every animation and transition uses **compositor-safe properties (`transform` and `opacity` only)** with **zero** animated layout, color, border, filter, shadow, or SVG geometry properties. Color and border-color changes on hover, scroll, and validation are instantaneous. Every duration, delay, easing curve, travel cap, stagger interval, and story waypoint lives in `motion` tokens and is consumed through CSS custom properties in `src/styles/tokens.css`.
+Every CSS transition and keyframe uses **compositor-safe `transform` and `opacity` only**. Every timing, camera, lighting, material, and trajectory parameter is tokenized in `motion` and mirrored to CSS custom properties in `src/styles/tokens.css`.
 
-- **Ordered Hero Entrance**: Under `prefers-reduced-motion: no-preference`, the hero `<h1>`, `.hero-tagline`, and `.hero-actions` enter sequentially (`0ms`, `90ms`, `180ms` delays; `460ms` duration; `14px` upward settle; completing at `640ms <= 1,000ms`) independently of hero image download timing. The hero `<img>` starts at `opacity: 1` immediately so LCP is never delayed. Focusing any hero element or CTA cancels pending animation/delay immediately (`opacity: 1; transform: none`).
-- **Three-Rate Hero Parallax & Clipped About Depth**: Across `#home` scroll exit (`exit 0%..exit 100%`), `.hero-image` moves `+48px` (`48px` vertical bleed prevents exposed edges), the middle `.hero-coastal-layer` wave band moves `+16px`, and foreground `.hero-content` moves `-24px`, keeping original hero dimensions intact (`overflow: clip`). In `#about`, each `.about-frame` (`overflow: clip`, `aspect-ratio` preserved) shifts its inner `<img>` (`±16px` coast, `±22px` dining room within `±24px` bleed) across `cover 0%..cover 100%`. Native `animation-timeline: view()` runs on supporting browsers; an event-driven, frame-throttled `requestAnimationFrame` fallback drives identical clamped transforms where unsupported, and both remain static without error if unavailable.
-- **"From the sea to the plate" Story & Wave Accent**:
-  - Anchored to `#catch`'s entry timeline (`entry 0%..entry 100%`, matching `scrollY = 0` to full `#catch` entry), a lightweight inline-SVG fish (`aria-hidden="true"`, `focusable="false"`, `pointer-events: none`) begins in the open hero sea and lands on the ceramic plate area (`50%, 56%`) of the Catch of the Day image, remaining on the plate for all further downward scrolling.
-  - **Wide Viewports (`>= 48rem`)**: `84px` (`>= 75rem`) / `68px` (`48rem–74.99rem`) inline SVG arcs continuously (`opacity: 1`) along the unobstructed right-hand coastal corridor clear of all hero and Catch copy.
-  - **Compact Phone Route (`< 48rem` at `375px` & `390px`)**: Uses smaller `52px` sizing (`0.9` scale factor) and a shorter route from the hero sea (`0%–28%`), dipping smoothly (`opacity: 0` during `31%–41%` behind hero copy) to glide through the `#home`/`#catch` seam (`44%–78%`), dipping (`opacity: 0` during `81%–91%` behind Catch copy) and landing squarely on the Catch plate (`94%–100%`), guaranteeing zero painted-bound collisions at all sampled scroll positions (`0%, 25%, 50%, 75%, 100%`).
-  - **Finite Supporting Wave Accent**: `.hero-wave-band` (`51svh`, `40px` tall) rests at `opacity: 0.42`, swells gently during the fish's leap segment (`10%–38%`, peaking at `-8px` lift, `1.06` vertical scale, `0.82` opacity), settles back to resting state outside the leap, and fades out (`0`) before reaching the sticky header. Zero autonomous or infinite animation loops.
-  - **Off-Screen & Hidden-Tab Pause**: `css-timeline` moves strictly with scroll; the `rAF` fallback tracks story/About visibility via `IntersectionObserver` and `document.hidden`, cancelling pending frames when off-screen or hidden and resuming directly from current scroll offset when visible.
-- **Ordered Scroll Reveals & Catch Shimmer**: Under `IntersectionObserver`, reveal targets enter once (`420ms ease-out`, `16px` vertical travel) with DOM-order sibling staggers (`70ms` per step, capped at `5` steps) across `[data-reveal-group]` containers: Catch copy precedes its image frame; section headings/intros precede their body groups; menu dish rows stagger within each category; About pillars stagger in DOM order. When Catch enters, `.catch-shimmer` sweeps once (`900ms`, `160ms` delay) using `transform` and `opacity` only. Missing `IntersectionObserver` or disabled JS renders all `.reveal` targets immediately at `opacity: 1; transform: none`.
-- **Control, Drawer, and Form Feedback**:
-  - **Sticky Header & Controls**: `.site-header.is-scrolled` fades its frosted backdrop layer via `opacity` (`180ms`). Hover-capable devices get `-2px` lift (`lift-distance`) on buttons and `transform: scaleX` hairline underlines on navigation links and `hover-opacity` (`0.86`) on brand, contact, and social links; `:active` press gives crisp `0.985` scale / `1px` settle. Non-interactive dish rows remain unstyled and non-focusable.
-  - **Mobile Drawer**: Opens and closes with `220ms` `transform` + `opacity` transitions (`drawer-offset: 8px`). Toggling `aria-expanded`, `aria-label`, `aria-hidden="true"`, and `inert` happens synchronously at activation so closing removes links from keyboard focus and the accessibility tree while the visual exit completes (`hidden` set after exit finishes).
-  - **Reservation Form**: `.field-control::after` reveals a `2px` Burnt Coral focus accent bar (`scaleX` + `opacity`, `180ms`) without altering layout or delaying `:focus-visible` outlines. New inline `.field-error` messages, `.success-banner`, and `.error-banner` states animate in (`200ms`, `6px` travel) while `aria-invalid`, `aria-describedby`, status live-region text, and focus management execute synchronously.
-- **Reduced Motion**: Under `@media (prefers-reduced-motion: reduce)` (at load or on live preference change), all reveal targets and hero copy remain immediately visible (never re-hidden if toggled), all parallax/wave/shimmer/drawer/form/hover animations stop immediately, and the travelling fish is replaced by a static inline-SVG fish-on-plate illustration on Catch of the Day.
+- **Deferred 3D Loading & Preserved LCP**: Static hero poster renders immediately at `opacity: 1`. Dynamic `import()` for Three.js and Meshy GLB models waits until either `requestIdleCallback` (with `1500ms` fallback timeout) fires or the visitor begins scrolling, and aborts cleanly after `20000ms` if stalled.
+- **3D Camera, Lighting, & Material Rig**:
+  - Perspective camera (`fov: 38°`, `near: 0.1`, `far: 45`, `y: 0.15`, dolly `z: 6.2 → 5.0` from hero ocean to plated closeup), `ACESFilmicToneMapping` (`exposure: 1.08`), `SRGBColorSpace`, `dpr` capped at `2`.
+  - Procedural `RoomEnvironment` PMREM (`scene.environmentIntensity: 0.72`) plus 3-light coastal rig: `HemisphereLight` (`#8BB8D4` / `#0B1F30`, `0.9`), warm key `DirectionalLight` (`#FFF1DC`, `2.6`, single `1024×1024` `PCFShadowMap` at `0.65` shadow intensity), and coastal rim `DirectionalLight` (`#52A6B8`, `1.4`).
+  - Material targets: fish `roughness: 0.34` with subtle wet clearcoat (`0.55`); ceramic plate matte-satin glaze `roughness: 0.32`; ocean surface `roughness: 0.12`, Fresnel specular refraction (`0.45`), and caustic shimmer (`0.28`).
+- **Scroll-Driven Sea-to-Plate Journey (`scrollProgress` 0 → 1)**:
+  - `0.00`: Fish swims in the open hero sea (`swim-frequency: 3.4`, `swim-amplitude: 0.14`) above sunlit, refracting water.
+  - `0.22–0.58`: Ocean surface recedes smoothly (`water-exit-start` → `water-exit-end`) while the fish arcs (`arc-peak: 0.48`) along the right/center corridor toward Catch of the Day without covering copy or controls.
+  - `0.88–1.00`: Swim undulation tapers smoothly to zero as the fish settles squarely onto the DOM-projected center of the 3D ceramic plate inside `.catch-stage`, remaining plated for all downward scroll (`>= 1`).
+  - Damped interpolation (`scroll-damping: 7.5`) tracks native browser scroll deterministically forward and backward without scroll-jacking, and pauses `requestAnimationFrame` immediately when `.coastal-story-band` leaves the viewport (`IntersectionObserver`) or `document.hidden` becomes `true`.
+- **Capability & Reduced-Motion Fallbacks**: If WebGL is unavailable, `navigator.deviceMemory <= 2`, `navigator.hardwareConcurrency <= 4`, `navigator.connection?.saveData === true`, `prefers-reduced-motion: reduce`, or a model load / `webglcontextlost` failure occurs, Three.js never loads (or disposes cleanly) and `.catch-stage` displays a static high-resolution WebP/AVIF render generated from the exact same 3D plated-fish scene.
+- **Preserved v1.1.0 UI Motion**: Ordered hero entrance (`0ms`/`90ms`/`180ms` stagger, `460ms`, cancelled on focus), one-shot `.reveal` staggers (`420ms`, `70ms` step capped at `5`), one-shot `.catch-shimmer` (`900ms`, `160ms` delay), clipped About image depth (`±16px` / `±22px`), `220ms` mobile drawer transition with synchronous `inert` / `aria-hidden`, and `180ms`/`200ms` form focus bar and status feedback.
 
 ## Voice & Content Strategy
 
-- **Natural, Appetising, Direct**: Concise descriptions focused on provenance, preparation, and coastal ingredients (e.g., line-caught turbot, cold-water oysters, sea fennel). Zero filler words (*"elevate"*, *"seamless"*, *"reimagined"*), zero em-dashes in generated UI copy, and zero lorem ipsum.
-- **No Pre-Heading Eyebrows or Fake Telemetry**: Every section opens directly with its `<h2>` heading. No `.eyebrow` kickers, no `01`/`02` numbering prefixes, and no `"SCROLL"` or `"LIVE"` indicators.
+- **Natural, Appetising, Direct**: Provenance-first coastal descriptions (day-boat hake, cold-water oysters, sea herbs). Zero filler (*"elevate"*, *"seamless"*, *"reimagined"*), zero em-dashes in generated UI copy, and zero lorem ipsum.
+- **No Pre-Heading Eyebrows or Fake Telemetry**: Every section opens directly with `<h1>` or `<h2>`. Zero `.eyebrow` kickers, zero `01`/`02` numbering prefixes, and zero `"SCROLL"` / `"3D LIVE"` overlays.
 
 ## Components
 
-- **Sticky Header & Mobile Drawer**: Single-line top bar floating transparently over the hero at `y = 0` with dark gradient protection, fading in its solid Deep Sea Ink (`#0D2235`) frosted backdrop (`::before` `opacity`) upon scroll. On viewports `< 768px`, collapses links into an animated drawer toggle with synchronous `aria-expanded`, `aria-label`, `inert`, `aria-hidden`, `Escape` dismissal, and immediate focus restoration.
-- **Full-Bleed Hero**: `min-height: 100svh` edge-to-edge coastal photography (`fetchpriority="high"`, no lazy loading, `±48px` parallax bleed), middle `.hero-coastal-layer` wave band (`51svh`), localized lower-third gradient scrim, `<h1>` restaurant name, one-line promise, primary `"Book a table"` CTA (`button-primary`), and secondary `"See the menu"` link (`button-secondary-hero`).
-- **Catch of the Day Block**: High-contrast `#0D2235` showcase block pairing staggered `.catch-copy` (Catch name, description, `tabular-nums` price, readable `"Catch of the day"` text marker in `#F3A18B`) with `.catch-media` (clipped `.catch-image-frame` containing `.catch-image` and one-shot `.catch-shimmer`, anchored `.story-fish` travelling destination and `.story-fish-static` reduced-motion plate illustration).
-- **Menu Grid**: Seven category groups (`Raw bar & oysters`, `Starters`, `Grilled fish`, `Shellfish platters`, `Sides`, `Desserts`, `Drinks`) with `24px` Newsreader `600` category headings, `1px` `#C9D4DC` rules, and DOM-staggered non-interactive dish rows showing `18px` DM Sans dish name, right-aligned tabular price, description, and readable inline dietary markers (`Gluten-free`, `Spicy`, `Catch of the day`).
-- **About Editorial Band**: Warm Sand (`#EFE9DF`) band with `<h2>` heading, two clipped `.about-frame` photographic containers providing subtle differential scroll depth, and three staggered `.about-pillar` stories.
-- **Reservation Form & States**: Native `<form novalidate>` with visible `<label>` elements and `.field-control` focus-bar wrappers for Name, Phone, Email, Date, Time (`<select>`), Guests (`number`), and Notes (`optional`). Synchronous accessible error exposure (`aria-describedby`, `aria-invalid="true"`) with animated entrance, focus shift to the first invalid control, and `aria-live="polite"` success/failure banners.
-- **Visit Us & Footer**: Structured address, opening hours, clickable `tel:` phone link, `https://wa.me/` WhatsApp link, clearly labelled static coastal map placeholder (`#E3EBEF` SVG figure with accessible description), and matching Deep Sea Ink footer with configured social links.
+- **Sticky Header & Mobile Drawer**: Single-line top bar floating cleanly over `#home` (`y = 0`), fading in its `rgba(7, 23, 36, 0.94)` blurred backdrop on scroll. Collapses `< 768px` into an accessible toggle with synchronous `aria-expanded`, `inert`, `aria-hidden`, `Escape` dismissal, and focus restoration.
+- **Continuous Coastal 3D Band (`#home` + `#catch`)**: Shared dark marine band pairing the immediate LCP hero poster, decorative sticky WebGL `<canvas>` (`aria-hidden="true"`, `pointer-events: none`), localized copy scrims, `<h1>` + tagline + primary/secondary CTAs, and the Catch of the Day split grid (`.catch-copy` + `.catch-stage` framing the 3D ceramic plate or its static WebP/AVIF plated fallback).
+- **Menu Grid**: Seven category groups from `src/data/menu.json` with `24px` Newsreader `600` headings, `1px` `#C9D4DC` rules, and non-interactive dish rows (`18px` DM Sans names, `tabular-nums` prices, readable dietary markers).
+- **About Editorial Band**: Warm Shell Sand (`#EFE9DF`) band with two clipped `.about-frame` photographic containers (`±16px` / `±22px` depth) and three staggered `.about-pillar` stories.
+- **Reservation Form & States**: Native `<form novalidate>` preserving every field, validation rule, `aria-invalid`/`aria-describedby` synchronous feedback, `submitReservationRequest`, and accessible status banners.
+- **Visit Us & Footer**: Address, opening hours, `tel:` and `https://wa.me/` links, clearly labelled Sea Mist coastal map figure, and Deep Sea Ink footer.
 
 ## Do's and Don'ts
 
-- **Do** take every color, font size, spacing value, radius, and motion value (durations, delays, easings, travel caps, stagger steps, wave parameters, and fish waypoints) from `DESIGN.md` via CSS custom properties in `src/styles/tokens.css`.
-- **Do** animate only `transform` and `opacity`; keep color and border changes instantaneous and avoid `transition: all`.
-- **Do** ensure every interactive control has a visible `:focus-visible` ring (`2px solid` with `2px` offset, `>= 3:1` contrast) that is never hidden or delayed by pending entrance or reveal animations. Use Burnt Coral (`#B83E25`) on light surfaces and Soft Coral (`#F3A18B`, `7.9:1` on Deep Sea Ink) throughout dark surfaces.
-- **Do** guard every non-essential animation behind `@media (prefers-reduced-motion: no-preference)` and show the static fish-on-plate illustration whenever reduced motion is active or no scroll driver is available.
-- **Don't** place `< 13px` text anywhere, invent intermediate `20px–24px` heading sizes beyond the explicit `22px` brand wordmark and `24px` menu category exceptions, or add `.eyebrow` kickers above section headings.
-- **Don't** place interactive controls, tab stops, or hover cards on menu dish rows, nest bordered cards inside cards, or introduce external runtime animation libraries or video/canvas loops.
-- **Don't** hardcode restaurant names, phone numbers, or menu items in HTML or TypeScript components; read them solely from `src/data/site.json` and `src/data/menu.json`.
+- **Do** take every color, typography, spacing, radius, motion, and 3D scene parameter from `DESIGN.md` via `src/styles/tokens.css`.
+- **Do** source every 3D mesh asset (fish, ceramic plate with garnish, ocean surface) from Meshy, compress them via `gltf-transform`, and verify Three.js APIs against `context7`.
+- **Do** keep the WebGL `<canvas>` strictly decorative (`aria-hidden="true"`, `pointer-events: none`), pause rendering off-screen or when `document.hidden`, and dispose all GPU resources cleanly on teardown or context loss.
+- **Do** serve a static plated-fish WebP/AVIF render from the same 3D scene whenever WebGL, hardware capability, Data Saver, or `prefers-reduced-motion: reduce` precludes live 3D.
+- **Don't** fall back to hand-drawn SVG fish icons, primitive Three.js placeholder meshes, per-section WebGL canvases, orbit controls, or game-like HUD chrome.
+- **Don't** let the 3D scene cover text, prices, buttons, or `:focus-visible` outlines, or drop below WCAG AA contrast at any scroll depth or viewport width.
+- **Don't** hardcode restaurant details, menu items, or Catch of the Day copy outside `src/data/site.json` and `src/data/menu.json`.
