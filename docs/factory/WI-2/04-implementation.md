@@ -42,34 +42,38 @@ npm run preview -- --host 127.0.0.1 --port 4173
 
 - **Dependency audit (`git diff main -- package.json package-lock.json`)**: Empty diff (zero new runtime or dev dependencies).
 - **`npm run lint:design`**: Passed with `0` errors, `0` warnings (`30 colors, 10 typography scales, 4 rounding levels, 19 spacing tokens, 18 components`).
-- **`npm test` (`vitest run`)**: **4 test files, 68/68 tests passed**:
-  - `tests/design.test.ts`: 8 passed
+- **`npm test` (`vitest run`)**: **4 test files, 73/73 tests passed**:
+  - `tests/design.test.ts`: 9 passed
   - `tests/render.test.ts`: 19 passed
-  - `tests/motion.test.ts`: 7 passed
-  - `tests/interaction.test.ts`: 34 passed
-- **`npm run build` (`tsc --noEmit && vite build`)**: Exited `0` (`dist/index.html` 28.72 kB, CSS 35.27 kB, JS 16.22 kB).
+  - `tests/motion.test.ts`: 9 passed
+  - `tests/interaction.test.ts`: 36 passed
+- **`npm run build` (`tsc --noEmit && vite build`)**: Exited `0` (`dist/index.html` 28.72 kB, CSS 34.82 kB, JS 17.49 kB).
 
-### Real-Browser Verification (`dist/` via Chromium 156.0.8078.129 & Lighthouse 13.8.0)
+### Real-Browser Verification (`dist/` via Chromium & Lighthouse)
 
-- **Lighthouse Mobile Audit** (`http://127.0.0.1:4173/`):
-  - **Accessibility**: `100`
-  - **Best Practices**: `100`
-  - **SEO**: `100`
-  - **Performance**: `92` (`CLS`: `0`)
-- **Cold-Load Mobile Trace (`390×844`, cache disabled, no throttling)**:
-  - **CLS**: `0`
-  - **LCP**: `396ms` (`< 1,000ms`)
-  - **Active Drivers**: `data-story-driver="css-timeline"`, `data-parallax-driver="css-timeline"`
-  - **Blocked Hero Image Check (AC6)**: With `images.unsplash.com` aborted, `#main-content`, `.hero-tagline`, and `.hero-actions` still settled at `opacity: "1"` within `750ms`.
-- **Three-Rate Hero Parallax & About Depth (`1280×800`)**:
-  - At `scrollY = 400`: `.hero-image` `translateY(24px)`, `.hero-coastal-layer` `translateY(8px)`, `.hero-content` `translateY(-12px)` (three distinct displacements); About images showed differential transforms (`2.44808px` vs `3.20193px`).
-- **AC11 Collision & Overflow Matrix (`0%, 25%, 50%, 75%, 100%` downward & upward)**:
-  - `375×812`, `390×844`, `768×1024`, `1280×800`: **0 painted-bound collisions** (`hits: []`) between `.story-fish` / `.hero-wave-band` and visible text/navigation/controls across all 9 checkpoints at every viewport, with **0 horizontal overflow** (`scrollWidth <= innerWidth`).
-- **Mobile Drawer, Form, Reduced Motion & Console**:
-  - `390×844` drawer open/Escape close: synchronous `aria-expanded="false"`, `inert: true`, `aria-hidden="true"`, `.is-closing`, immediate focus return to `#menu-toggle`, and `hidden: true` after exit completion.
-  - Reservation invalid submit: `aria-invalid="true"`, visible `#name-error`, focus on `#name`; valid submit rendered `.success-banner` with `"not a confirmed booking"`.
-  - Emulated `prefers-reduced-motion: reduce`: `data-story-driver="static"`, `.story-fish` `display: none`, `.story-fish-static` `display: block`, `0` hidden `.reveal` elements.
+- **Hero Blur & Settlement (`390×844` & `1280×800`)**:
+  - After initial entrance (`750ms`), `#home` gained `.is-hero-settled`; focusing and blurring `.hero-actions a` and `#main-content` left both at `opacity: "1"`, `transform: "none"`, `animationName: "none"`.
+  - Immediately after fresh reload (focusing mid-entrance before `animationend` and blurring), `#home` settled permanently (`is-hero-settled: true`) and `.hero-actions` stayed at `opacity: "1"`, `transform: "none"`, `animationName: "none"`.
+- **Button `:hover` / `:active` Cascade (`1280×800`)**:
+  - Local stylesheet CSSOM rules place `.button:active, .menu-toggle:active` (index `136`) after `@media (hover: hover) and (prefers-reduced-motion: no-preference)` `.button:hover, .menu-toggle:hover` (index `135`) and before `@media (prefers-reduced-motion: reduce)` (index `138`).
+  - Pressing `.hero-actions .button-primary` while `:hover` and `:active` both matched resolved `transform` to `matrix(0.985, 0, 0, 0.985, 0, 0)`. (Note: headless Linux Chromium in this container reports `(hover: hover): false` because no physical pointing device is attached, so hover-only `:hover` lift was verified via CSSOM rule inspection and `tests/design.test.ts`.)
+- **Contact/Footer Underlines & Focus Reveal Persistence**:
+  - `getComputedStyle(el, '::after').content` returned `"none"` for `.contact-links a` and `.footer-list a`.
+  - Focusing `#name` inside unrevealed `#reservation-form.reveal` added `.is-revealed` immediately and retained `.is-revealed` after blur.
   - Console errors / uncaught exceptions: `0` / `0`.
+- **Earlier WI-2 Full-Page & Lighthouse Checks (`dist/` prior to rework edits)**:
+  - Lighthouse Mobile (`100` Accessibility, `100` Best Practices, `100` SEO, `92` Performance, `0` CLS), cold-load LCP `396ms`, three-rate hero parallax & About depth, AC11 collision matrix (`0` collisions across `375×812`, `390×844`, `768×1024`, `1280×800`), mobile drawer, reservation validation, and reduced-motion static fish checks all passed.
+
+## Review Feedback Addressed (Rework Round 1)
+
+Addressed all 6 findings from Alex's review (`docs/factory/WI-2/05-review.md`):
+
+1. **[Blocking] Hero entrance replaying from `opacity: 0` on blur (`src/styles/main.css`, `src/client/motion.ts`, `tests/design.test.ts`, `tests/motion.test.ts`)**: Added `.hero.is-hero-settled :is(#main-content, .hero-tagline, .hero-actions)` alongside the pre-JS `:focus/:focus-visible/:focus-within` rule, and updated `initCoastalMotion()` to permanently apply `.is-hero-settled` on `#home` via `focusin`, `.hero-actions` `animationend` (`hero-enter`), pre-existing focus, and reduced-motion activation.
+2. **[Blocking] `:hover` overriding `:active` press feedback (`src/styles/main.css`, `tests/design.test.ts`)**: Moved `.button:active, .menu-toggle:active` and `.nav-links a:active, .contact-links a:active, .footer-list a:active` into a `@media (prefers-reduced-motion: no-preference)` block after the `@media (hover: hover)` `:hover` block (and before `@media (prefers-reduced-motion: reduce)`), matching natural-interactions LVHA ordering.
+3. **[Non-blocking] Per-frame `getComputedStyle` lookups in `rAF` fallback (`src/client/motion.ts`, `tests/motion.test.ts`)**: Cached parsed motion config on `attachRafDriver()` and refreshed it on `window` `resize` instead of calling `readMotionConfig()` on every scroll frame.
+4. **[Non-blocking] Keyboard focus re-hiding `.reveal` inside bottom `8%` `rootMargin` (`src/client/reveal.ts`, `tests/interaction.test.ts`)**: Added a `focusin` listener (and initial `activeElement` check) in `initReveal()` to add `.is-revealed` and call `observer.unobserve()` on the enclosing `.reveal` element.
+5. **[Non-blocking] Double underline on `.contact-links a` and `.footer-list a` (`src/styles/main.css`, `DESIGN.md`, `tests/design.test.ts`)**: Removed `::after` pseudo-element underlines from `.contact-links a` and `.footer-list a` (keeping their native underline, instantaneous color hover, and `opacity: var(--motion-hover-opacity)` hover feedback), and updated `DESIGN.md` prose to match.
+6. **[Non-blocking] `Escape` focus order and derived drawer close failsafe (`src/client/nav.ts`, `tests/interaction.test.ts`)**: Moved `toggle.focus({ preventScroll: true })` ahead of `setNavigationInert(true)` on `Escape`, and derived the close failsafe timeout from `--motion-drawer-duration` plus a `40ms` buffer (`260ms` fallback).
 
 ## Notes / Left Undone
 
