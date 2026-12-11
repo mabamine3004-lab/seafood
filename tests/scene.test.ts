@@ -158,6 +158,7 @@ import {
   ACESFilmicToneMapping,
   BoxGeometry,
   Group,
+  MathUtils,
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
@@ -174,6 +175,14 @@ import {
   projectStageCenterToWorld,
   readSceneTokens,
 } from '../src/client/scene/coastalScene';
+import {
+  computeBoundedMouseTilt,
+  computeFinaleScrollProgress,
+  createEmptyTimelinePose,
+  evaluateFinaleTimeline,
+  evaluateStoryTimeline,
+  resolveSceneDomain,
+} from '../src/client/scene/scrollTimeline';
 
 const site: SiteConfig = siteJson;
 const menu: MenuData = menuJson as MenuData;
@@ -1022,5 +1031,104 @@ describe('coastal Three.js scene lifecycle, projection, pause/resume, and dispos
     media.setMatches(true);
     await vi.waitFor(() => expect(mocks.loadingManagerAbort).toHaveBeenCalledTimes(1));
     expect(document.documentElement.dataset.sceneState).toBe('fallback');
+  });
+});
+
+describe('keyframed scroll choreography timeline and bounded mouse tilt', () => {
+  it('evaluates hero entrance, dive roll/pulses/tint, plate settle, and finale turn deterministically in forward and reverse scroll', () => {
+    const platePos = { x: 1.25, y: -0.1, z: 0 };
+    const plateRestY = -0.02;
+    const plateScale = 1.6;
+    const heroFishScale = 1.55;
+    const pose = createEmptyTimelinePose();
+
+    // Clamped < 0 and hero entrance at 0.00 -> 0.02
+    evaluateStoryTimeline(-0.5, true, platePos, plateRestY, plateScale, heroFishScale, pose);
+    expect(pose.scale).toBeCloseTo(1.55 * 1.32, 5);
+    expect(pose.waterOpacity).toBeCloseTo(1.0, 5);
+    expect(pose.underwaterTint).toBe(0);
+    expect(pose.swimWeight).toBe(1);
+
+    evaluateStoryTimeline(0.02, true, platePos, plateRestY, plateScale, heroFishScale, pose);
+    expect(pose.scale).toBeCloseTo(1.55, 5);
+
+    // Dive beat (0.31 pulse 1 + tint rising; 0.42 restrained -34 deg roll)
+    evaluateStoryTimeline(0.31, true, platePos, plateRestY, plateScale, heroFishScale, pose);
+    expect(pose.scale).toBeCloseTo(1.55 * 1.24, 5);
+    expect(pose.underwaterTint).toBeCloseTo(0.35, 5);
+    expect(pose.underwaterCeilingOpacity).toBeGreaterThan(0.5);
+
+    evaluateStoryTimeline(0.42, true, platePos, plateRestY, plateScale, heroFishScale, pose);
+    expect(pose.rollRad).toBeCloseTo(MathUtils.degToRad(-34), 5);
+    expect(pose.underwaterTint).toBeCloseTo(0.65, 5);
+
+    // Rise & pulse 2 (0.55), then clear tint & plate settle (0.88..1.00)
+    evaluateStoryTimeline(0.55, true, platePos, plateRestY, plateScale, heroFishScale, pose);
+    expect(pose.plateAppear).toBeGreaterThan(0.5);
+
+    evaluateStoryTimeline(1.5, true, platePos, plateRestY, plateScale, heroFishScale, pose);
+    expect(pose.fishX).toBeCloseTo(platePos.x, 5);
+    expect(pose.fishY).toBeCloseTo(plateRestY, 5);
+    expect(pose.swimWeight).toBe(0);
+    expect(pose.underwaterTint).toBe(0);
+    expect(pose.waterOpacity).toBe(0);
+
+    // Deterministic forward vs reverse scroll equality across all key story beats
+    const samples = [0, 0.01, 0.12, 0.25, 0.36, 0.48, 0.62, 0.78, 0.92, 1];
+    const forward = samples.map((p) => {
+      const out = createEmptyTimelinePose();
+      evaluateStoryTimeline(p, true, platePos, plateRestY, plateScale, heroFishScale, out);
+      return out;
+    });
+    const reverse = [...samples].reverse().map((p) => {
+      const out = createEmptyTimelinePose();
+      evaluateStoryTimeline(p, true, platePos, plateRestY, plateScale, heroFishScale, out);
+      return out;
+    });
+    expect(reverse.reverse()).toEqual(forward);
+
+    // Finale timeline entry & final turn toward viewer
+    evaluateFinaleTimeline(0, true, heroFishScale, pose);
+    expect(pose.finaleOpacity).toBe(1);
+    expect(pose.underwaterTint).toBeCloseTo(0.8, 5);
+    expect(pose.swimWeight).toBeCloseTo(0.85, 5);
+    expect(pose.yawRad).toBeCloseTo(MathUtils.degToRad(-95), 5);
+
+    evaluateFinaleTimeline(1, true, heroFishScale, pose);
+    expect(pose.yawRad).toBeCloseTo(MathUtils.degToRad(-32), 5);
+    expect(pose.underwaterTint).toBeCloseTo(0.85, 5);
+    expect(pose.scale).toBeCloseTo(1.55 * 1.15, 5);
+
+    const finaleForward = [0, 0.25, 0.6, 1].map((f) => {
+      const out = createEmptyTimelinePose();
+      evaluateFinaleTimeline(f, false, 1.08, out);
+      return out;
+    });
+    const finaleReverse = [1, 0.6, 0.25, 0].map((f) => {
+      const out = createEmptyTimelinePose();
+      evaluateFinaleTimeline(f, false, 1.08, out);
+      return out;
+    });
+    expect(finaleReverse.reverse()).toEqual(finaleForward);
+  });
+
+  it('resolves story/curtain/finale domains, computes finale progress, and clamps mouse tilt <= 3 deg', () => {
+    expect(resolveSceneDomain(240, 2600, 800)).toBe('story');
+    expect(resolveSceneDomain(-40, 900, 800)).toBe('curtain');
+    expect(resolveSceneDomain(-400, 600, 800)).toBe('finale');
+
+    expect(computeFinaleScrollProgress(800, 800, 600, 400)).toBe(0);
+    expect(computeFinaleScrollProgress(800, 300, 600, 400)).toBeCloseTo(0.5, 5);
+    expect(computeFinaleScrollProgress(800, -200, 600, 400)).toBe(1);
+    expect(computeFinaleScrollProgress(800, Number.NaN, 600, 400)).toBe(0);
+
+    const maxRad = MathUtils.degToRad(3);
+    const tilted = computeBoundedMouseTilt(5, -5, 3, 0, 0, 10, 0.1, true);
+    expect(Math.abs(tilted.x)).toBeLessThanOrEqual(maxRad + 1e-6);
+    expect(Math.abs(tilted.y)).toBeLessThanOrEqual(maxRad + 1e-6);
+    expect(tilted.y).toBeLessThan(0);
+
+    // Disabled on touch / reduced motion -> exact 0
+    expect(computeBoundedMouseTilt(1, 1, 3, 0.04, 0.04, 10, 0.016, false)).toEqual({ x: 0, y: 0 });
   });
 });
