@@ -8,12 +8,28 @@ export interface Vec3Tuple {
   z: number;
 }
 
+export interface TimelineCameraTokens {
+  heroZ: number;
+  catchZ: number;
+  finaleZ: number;
+  baseY?: number;
+}
+
+export interface EvaluatedCameraPose {
+  cameraX: number;
+  cameraY: number;
+  cameraZ: number;
+  lookAtY: number;
+}
+
 export interface TimelineKeyframe {
   readonly t: number;
   readonly fishPosDesktop: Vec3Tuple;
   readonly fishPosMobile: Vec3Tuple;
-  /** How much to blend toward the dynamic Catch of the Day plate target (0 = world, 1 = plate). */
+  /** How much to blend toward the dynamic Catch of the Day plate target X (0 = world, 1 = plate). */
   readonly plateTargetBlend: number;
+  /** How much to blend toward the dynamic Catch of the Day plate target Y (0 = world, 1 = plate). */
+  readonly plateTargetBlendY: number;
   readonly plateTargetOffsetY: number;
   readonly rotDeg: Vec3Tuple;
   readonly scaleMult: number;
@@ -81,6 +97,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
     fishPosDesktop: { x: 1.55, y: -0.05, z: 0.28 },
     fishPosMobile: { x: 0.05, y: 0.52, z: 0.28 },
     plateTargetBlend: 0,
+    plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
     rotDeg: { x: 0, y: 94, z: 0 },
     scaleMult: 1.32,
@@ -99,6 +116,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
     fishPosDesktop: { x: 1.55, y: -0.05, z: 0.28 },
     fishPosMobile: { x: 0.05, y: 0.52, z: 0.28 },
     plateTargetBlend: 0,
+    plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
     rotDeg: { x: 0, y: 94, z: 0 },
     scaleMult: 1.0,
@@ -117,6 +135,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
     fishPosDesktop: { x: 0.92, y: -0.02, z: 0.44 },
     fishPosMobile: { x: 0.0, y: 0.42, z: 0.4 },
     plateTargetBlend: 0,
+    plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
     rotDeg: { x: 2, y: 84, z: -4 },
     scaleMult: 1.0,
@@ -135,6 +154,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
     fishPosDesktop: { x: 0.67, y: -0.18, z: 0.61 },
     fishPosMobile: { x: 0.08, y: 0.24, z: 0.56 },
     plateTargetBlend: 0,
+    plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
     rotDeg: { x: 10, y: 73, z: -19 },
     scaleMult: 1.24,
@@ -153,6 +173,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
     fishPosDesktop: { x: 0.42, y: -0.34, z: 0.78 },
     fishPosMobile: { x: 0.16, y: 0.06, z: 0.72 },
     plateTargetBlend: 0,
+    plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
     rotDeg: { x: 18, y: 62, z: -34 },
     scaleMult: 1.04,
@@ -168,9 +189,10 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
   },
   {
     t: 0.55,
-    fishPosDesktop: { x: 0.42, y: -0.05, z: 0.62 },
+    fishPosDesktop: { x: 0.42, y: -0.34, z: 0.62 },
     fishPosMobile: { x: 0.08, y: 0.15, z: 0.58 },
     plateTargetBlend: 0.35,
+    plateTargetBlendY: 0.5,
     plateTargetOffsetY: 0.22,
     rotDeg: { x: 2, y: 75, z: -23 },
     scaleMult: 1.18,
@@ -189,6 +211,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
     fishPosDesktop: { x: 0.0, y: 0.0, z: 0.45 },
     fishPosMobile: { x: 0.0, y: 0.0, z: 0.45 },
     plateTargetBlend: 0.7,
+    plateTargetBlendY: 1.0,
     plateTargetOffsetY: 0.26,
     rotDeg: { x: -6, y: 88, z: -12 },
     scaleMult: 1.0,
@@ -207,6 +230,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
     fishPosDesktop: { x: 0.0, y: 0.0, z: 0.08 },
     fishPosMobile: { x: 0.0, y: 0.0, z: 0.08 },
     plateTargetBlend: 1.0,
+    plateTargetBlendY: 1.0,
     plateTargetOffsetY: 0.06,
     rotDeg: { x: 22, y: 90, z: -78 },
     scaleMult: 1.0,
@@ -225,6 +249,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
     fishPosDesktop: { x: 0.0, y: 0.0, z: 0.04 },
     fishPosMobile: { x: 0.0, y: 0.0, z: 0.04 },
     plateTargetBlend: 1.0,
+    plateTargetBlendY: 1.0,
     plateTargetOffsetY: 0.0,
     rotDeg: { x: 25, y: 90, z: -81 },
     scaleMult: 1.0,
@@ -250,6 +275,7 @@ export const FINALE_KEYFRAMES: readonly TimelineKeyframe[] = [
     fishPosDesktop: { x: -1.65, y: 0.28, z: -0.45 },
     fishPosMobile: { x: -0.95, y: 0.34, z: -0.25 },
     plateTargetBlend: 0,
+    plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
     rotDeg: { x: 4, y: -95, z: 5 },
     scaleMult: 0.94,
@@ -268,6 +294,7 @@ export const FINALE_KEYFRAMES: readonly TimelineKeyframe[] = [
     fishPosDesktop: { x: 0.35, y: 0.08, z: 0.25 },
     fishPosMobile: { x: 0.18, y: 0.22, z: 0.25 },
     plateTargetBlend: 0,
+    plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
     rotDeg: { x: 4, y: -95, z: 5 },
     scaleMult: 1.08,
@@ -286,6 +313,7 @@ export const FINALE_KEYFRAMES: readonly TimelineKeyframe[] = [
     fishPosDesktop: { x: 0.62, y: 0.16, z: 0.55 },
     fishPosMobile: { x: 0.05, y: 0.3, z: 0.48 },
     plateTargetBlend: 0,
+    plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
     rotDeg: { x: -3, y: -32, z: 0 },
     scaleMult: 1.15,
@@ -378,6 +406,51 @@ function findSegment(
   return { a: keyframes[last], b: keyframes[last], alpha: 0 };
 }
 
+const DEFAULT_HERO_Z = 6.2;
+const DEFAULT_CATCH_Z = 5.0;
+const DEFAULT_FINALE_Z = 5.8;
+const DEFAULT_CAMERA_Y = 0.15;
+
+function resolveStoryCameraZ(rawZ: number, cameraTokens?: TimelineCameraTokens): number {
+  if (!cameraTokens) {
+    return rawZ;
+  }
+  const u = (DEFAULT_HERO_Z - rawZ) / (DEFAULT_HERO_Z - DEFAULT_CATCH_Z);
+  return MathUtils.lerp(cameraTokens.heroZ, cameraTokens.catchZ, u);
+}
+
+function resolveFinaleCameraZ(rawZ: number, cameraTokens?: TimelineCameraTokens): number {
+  if (!cameraTokens) {
+    return rawZ;
+  }
+  return cameraTokens.finaleZ + (rawZ - DEFAULT_FINALE_Z);
+}
+
+function resolveCameraY(rawY: number, cameraTokens?: TimelineCameraTokens): number {
+  if (!cameraTokens || cameraTokens.baseY === undefined) {
+    return rawY;
+  }
+  return rawY + (cameraTokens.baseY - DEFAULT_CAMERA_Y);
+}
+
+/**
+ * Evaluates only the story camera pose (position & lookAtY) in-place with zero allocations,
+ * allowing DOM-to-world projection to run against the exact untilted keyframed camera.
+ */
+export function evaluateStoryCamera(
+  progress: number,
+  out: EvaluatedCameraPose,
+  cameraTokens?: TimelineCameraTokens,
+): EvaluatedCameraPose {
+  const safeProgress = Number.isFinite(progress) ? progress : 0;
+  const { a, b, alpha } = findSegment(STORY_KEYFRAMES, safeProgress);
+  out.cameraX = MathUtils.lerp(a.cameraPos.x, b.cameraPos.x, alpha);
+  out.cameraY = resolveCameraY(MathUtils.lerp(a.cameraPos.y, b.cameraPos.y, alpha), cameraTokens);
+  out.cameraZ = resolveStoryCameraZ(MathUtils.lerp(a.cameraPos.z, b.cameraPos.z, alpha), cameraTokens);
+  out.lookAtY = MathUtils.lerp(a.lookAtY, b.lookAtY, alpha);
+  return out;
+}
+
 function evaluateKeyframesInto(
   keyframes: readonly TimelineKeyframe[],
   progress: number,
@@ -388,6 +461,8 @@ function evaluateKeyframesInto(
   plateScale: number,
   heroFishScale: number,
   out: EvaluatedTimelinePose,
+  isFinale: boolean,
+  cameraTokens?: TimelineCameraTokens,
 ): EvaluatedTimelinePose {
   const safeProgress = Number.isFinite(progress) ? progress : 0;
   const { a, b, alpha } = findSegment(keyframes, safeProgress);
@@ -396,20 +471,20 @@ function evaluateKeyframesInto(
   const posB = isWide ? b.fishPosDesktop : b.fishPosMobile;
 
   const baseAx = a.plateTargetBlend > 0
-    ? MathUtils.lerp(posA.x, plateX * (a.t >= 0.85 ? 1 : a.plateTargetBlend), a.plateTargetBlend)
+    ? MathUtils.lerp(posA.x, plateX, a.plateTargetBlend)
     : posA.x;
   const baseBx = b.plateTargetBlend > 0
-    ? MathUtils.lerp(posB.x, plateX * (b.t >= 0.85 ? 1 : b.plateTargetBlend), b.plateTargetBlend)
+    ? MathUtils.lerp(posB.x, plateX, b.plateTargetBlend)
     : posB.x;
 
   const restOrStageYa = a.t >= 0.99 ? plateRestY : plateY + a.plateTargetOffsetY;
   const restOrStageYb = b.t >= 0.99 ? plateRestY : plateY + b.plateTargetOffsetY;
 
-  const baseAy = a.plateTargetBlend > 0
-    ? MathUtils.lerp(posA.y, restOrStageYa, a.plateTargetBlend)
+  const baseAy = a.plateTargetBlendY > 0
+    ? MathUtils.lerp(posA.y, restOrStageYa, a.plateTargetBlendY)
     : posA.y;
-  const baseBy = b.plateTargetBlend > 0
-    ? MathUtils.lerp(posB.y, restOrStageYb, b.plateTargetBlend)
+  const baseBy = b.plateTargetBlendY > 0
+    ? MathUtils.lerp(posB.y, restOrStageYb, b.plateTargetBlendY)
     : posB.y;
 
   out.fishX = MathUtils.lerp(baseAx, baseBx, alpha);
@@ -426,8 +501,11 @@ function evaluateKeyframesInto(
   out.scale = MathUtils.lerp(baseScaleA, baseScaleB, alpha);
 
   out.cameraX = MathUtils.lerp(a.cameraPos.x, b.cameraPos.x, alpha);
-  out.cameraY = MathUtils.lerp(a.cameraPos.y, b.cameraPos.y, alpha);
-  out.cameraZ = MathUtils.lerp(a.cameraPos.z, b.cameraPos.z, alpha);
+  out.cameraY = resolveCameraY(MathUtils.lerp(a.cameraPos.y, b.cameraPos.y, alpha), cameraTokens);
+  const rawCamZ = MathUtils.lerp(a.cameraPos.z, b.cameraPos.z, alpha);
+  out.cameraZ = isFinale
+    ? resolveFinaleCameraZ(rawCamZ, cameraTokens)
+    : resolveStoryCameraZ(rawCamZ, cameraTokens);
   out.lookAtY = MathUtils.lerp(a.lookAtY, b.lookAtY, alpha);
 
   out.underwaterTint = MathUtils.lerp(a.underwaterTint, b.underwaterTint, alpha);
@@ -455,6 +533,7 @@ export function evaluateStoryTimeline(
   plateScale: number,
   heroFishScale: number,
   out: EvaluatedTimelinePose,
+  cameraTokens?: TimelineCameraTokens,
 ): EvaluatedTimelinePose {
   return evaluateKeyframesInto(
     STORY_KEYFRAMES,
@@ -466,6 +545,8 @@ export function evaluateStoryTimeline(
     plateScale,
     heroFishScale,
     out,
+    false,
+    cameraTokens,
   );
 }
 
@@ -477,6 +558,7 @@ export function evaluateFinaleTimeline(
   isWide: boolean,
   heroFishScale: number,
   out: EvaluatedTimelinePose,
+  cameraTokens?: TimelineCameraTokens,
 ): EvaluatedTimelinePose {
   return evaluateKeyframesInto(
     FINALE_KEYFRAMES,
@@ -488,6 +570,8 @@ export function evaluateFinaleTimeline(
     1,
     heroFishScale,
     out,
+    true,
+    cameraTokens,
   );
 }
 

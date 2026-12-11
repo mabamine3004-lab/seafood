@@ -23,6 +23,7 @@ export interface MirrorWaterOptions {
   seaCausticColor: string;
   reflectivity: number;
   flowSpeed: number;
+  causticStrength: number;
 }
 
 export interface MirrorWaterController {
@@ -169,6 +170,7 @@ void main() {
 const UNDERWATER_CEILING_FRAGMENT = /* glsl */ `
 uniform float uTime;
 uniform float uOpacity;
+uniform float uCausticStrength;
 uniform vec3 uCausticColor;
 varying vec2 vPlaneUv;
 
@@ -179,7 +181,7 @@ void main() {
   float caustic = smoothstep(0.35, 0.98, (waveA * 0.5 + waveB * 0.5) * 0.5 + 0.5);
   float edgeX = smoothstep(0.0, 0.25, vPlaneUv.x) * smoothstep(1.0, 0.75, vPlaneUv.x);
   float edgeY = smoothstep(0.0, 0.28, vPlaneUv.y) * smoothstep(1.0, 0.72, vPlaneUv.y);
-  float alpha = edgeX * edgeY * (0.14 + 0.34 * caustic) * uOpacity;
+  float alpha = edgeX * edgeY * (0.14 + uCausticStrength * 1.2 * caustic) * uOpacity;
   gl_FragColor = vec4(uCausticColor * (0.45 + 0.75 * caustic), alpha);
 
   #include <tonemapping_fragment>
@@ -241,6 +243,7 @@ export function createMirrorWater(options: MirrorWaterOptions): MirrorWaterContr
     uniforms: {
       uTime: { value: 0 },
       uOpacity: { value: 0 },
+      uCausticStrength: { value: options.causticStrength },
       uCausticColor: { value: new Color(options.seaCausticColor) },
     },
     vertexShader: UNDERWATER_CEILING_VERTEX,

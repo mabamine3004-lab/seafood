@@ -70,7 +70,7 @@ export const CoastalGradeShader = {
       // Subtle film grain gated by pixel alpha so transparent hero poster stays crisp
       float grain = coastalNoise(vUv * 512.0 + vec2(fract(uTime * 17.3), fract(uTime * 31.7)));
       float grainMask = smoothstep(0.02, 0.25, baseAlpha);
-      vec3 graded = max(vec3(0.0), saturated + grain * uFilmGrainIntensity * grainMask);
+      vec3 graded = max(vec3(0.0), saturated + grain * uFilmGrainIntensity * grainMask * baseAlpha);
 
       gl_FragColor = vec4(graded, baseAlpha);
     }

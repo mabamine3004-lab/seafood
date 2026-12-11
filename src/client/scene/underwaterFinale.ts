@@ -22,6 +22,7 @@ export interface UnderwaterFinaleOptions {
   edgeMaskColor: string;
   cyanColor: string;
   violetColor: string;
+  raysColor: string;
   shimmerOpacity: number;
   raysOpacity: number;
   cyanIntensity: number;
@@ -44,7 +45,8 @@ export interface UnderwaterFinaleController {
 }
 
 const BACKDROP_Z = -4.5;
-const OVERSCAN = 1.18;
+const MIN_OVERSCAN = 1.18;
+const MAX_TILT_RAD = MathUtils.degToRad(3);
 
 async function decodeImageBlobToTexture(blob: Blob): Promise<Texture> {
   if (typeof createImageBitmap === 'function') {
@@ -302,7 +304,7 @@ export function createUnderwaterFinale(options: UnderwaterFinaleOptions): Underw
     uniforms: {
       uTime: { value: 0 },
       uOpacity: { value: 0 },
-      uColor: { value: new Color('#b6e8f0') },
+      uColor: { value: new Color(options.raysColor) },
     },
     vertexShader: EDGE_MASK_VERTEX,
     fragmentShader: SUN_RAYS_FRAGMENT,
@@ -381,11 +383,23 @@ export function createUnderwaterFinale(options: UnderwaterFinaleOptions): Underw
         return;
       }
       const dist = Math.max(0.5, Math.abs(camera.position.z - BACKDROP_Z));
-      const frustumHeight = 2 * Math.tan(MathUtils.degToRad(camera.fov * 0.5)) * dist;
-      const frustumWidth = frustumHeight * (camera.aspect || 1);
+      const halfVFov = MathUtils.degToRad(camera.fov * 0.5);
+      const aspect = camera.aspect || 1;
+      const halfHFov = Math.atan(Math.tan(halfVFov) * aspect);
+      const overscanX = Math.max(
+        MIN_OVERSCAN,
+        Math.tan(halfHFov + MAX_TILT_RAD) / Math.max(Math.tan(halfHFov), 1e-4) + 0.04,
+      );
+      const overscanY = Math.max(
+        MIN_OVERSCAN,
+        Math.tan(halfVFov + MAX_TILT_RAD) / Math.max(Math.tan(halfVFov), 1e-4) + 0.04,
+      );
 
-      const overscanW = frustumWidth * OVERSCAN;
-      const overscanH = frustumHeight * OVERSCAN;
+      const frustumHeight = 2 * Math.tan(halfVFov) * dist;
+      const frustumWidth = frustumHeight * aspect;
+
+      const overscanW = frustumWidth * overscanX;
+      const overscanH = frustumHeight * overscanY;
 
       backdropMesh.scale.set(overscanW, overscanH, 1);
       shimmerMesh.scale.set(overscanW, overscanH, 1);
