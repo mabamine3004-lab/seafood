@@ -18,3 +18,16 @@ All 3D models in `public/models/` were generated with **Meshy** (`meshy-7.1` geo
   - **Triangles**: `10,000` -> `7,200` (`5,280` vertices)
   - **Textures**: `2048x2048` (JPEG/PNG) -> `768x768` WebP (`baseColorTexture`, `metallicRoughnessTexture`, `normalTexture`)
   - **Size**: `10,565,412` bytes raw Meshy export -> `176,012` bytes optimised (`166,785` bytes / `162.9 KB` gzipped; limit `<= 300 KB`)
+
+### 2. `ceramic-plate.glb` — Artisanal Stoneware Plate with Coastal Garnish
+
+- **Source**: Meshy
+- **Preview task ID**: `01a264c0-3e44-72d2-902b-415131d25d11` (`text_to_3d_preview`, `ai_model: "meshy-7.1"`, `target_polycount: 8000`, `topology: "triangle"`, `auto_size: true`)
+  - **Prompt**: `"Artisanal stoneware oval seafood dinner plate in matte deep slate-navy ceramic glaze, garnished neatly along the rim with roasted lemon half, sprigs of coastal samphire sea fennel, and delicate herb butter droplets, open center space ready for a whole fish, no fish on plate, clean tabletop bottom"`
+- **Refine task ID**: `01a264c2-7d92-73c1-9bc4-45306309c339` (`text_to_3d_refine`, `ai_model: "meshy-7"`, `enable_pbr: true`, `texture_resolution: "2k"`)
+  - **Texture prompt**: `"Handmade dark coastal stoneware glaze with subtle mineral speckles, warm charred lemon caramelization, crisp fresh green sea fennel and parsley herbs, natural matte-satin PBR ceramic roughness"`
+- **Optimisation**: `resize` (`768x768`) -> `webp` (`--quality 75 --effort 60`) -> `weld` -> `simplify` (`--ratio 0.72 --error 0.002`) -> `dedup` -> `prune` -> `meshopt --level high`
+- **Stats**:
+  - **Triangles**: `8,000` -> `7,548` (`11,251` vertices)
+  - **Textures**: `2048x2048` (JPEG/PNG) -> `768x768` WebP (`baseColorTexture`, `metallicRoughnessTexture`, `normalTexture`)
+  - **Size**: `10,658,504` bytes raw Meshy export -> `214,568` bytes optimised (`198,057` bytes / `193.4 KB` gzipped)
