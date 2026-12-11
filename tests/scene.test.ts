@@ -156,20 +156,28 @@ vi.mock('three/addons/loaders/GLTFLoader.js', () => ({
 
 import {
   ACESFilmicToneMapping,
+  BackSide,
   BoxGeometry,
   Group,
   MathUtils,
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  NoColorSpace,
   PCFShadowMap,
   PerspectiveCamera,
+  RepeatWrapping,
   SRGBColorSpace,
+  ShaderMaterial,
   Texture,
   Vector3,
   type WebGLProgramParametersWithUniforms,
   type WebGLRenderer,
 } from 'three';
+import {
+  createMirrorWater,
+  createProceduralWaveNormalMap,
+} from '../src/client/scene/mirrorWater';
 import {
   mountCoastalScene,
   projectStageCenterToWorld,
@@ -1130,5 +1138,85 @@ describe('keyframed scroll choreography timeline and bounded mouse tilt', () => 
 
     // Disabled on touch / reduced motion -> exact 0
     expect(computeBoundedMouseTilt(1, 1, 3, 0.04, 0.04, 10, 0.016, false)).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe('hero planar mirror water', () => {
+  it('generates procedural tileable normal maps, toggles reflector visibility off-hero, and disposes cleanly', () => {
+    const tex = createProceduralWaveNormalMap(64, 0.4);
+    expect(tex.wrapS).toBe(RepeatWrapping);
+    expect(tex.wrapT).toBe(RepeatWrapping);
+    expect(tex.colorSpace).toBe(NoColorSpace);
+    expect(tex.image.width).toBe(64);
+    tex.dispose();
+
+    const water = createMirrorWater({
+      isMobile: true,
+      seaSurfaceColor: '#0e4a5c',
+      seaRefractionColor: '#2d8ea0',
+      seaCausticColor: '#b6e8f0',
+      reflectivity: 0.58,
+      flowSpeed: 0.018,
+    });
+
+    const rt = water.reflector.getRenderTarget();
+    expect(rt.width).toBe(256);
+    expect(rt.height).toBe(256);
+
+    const reflMat = water.reflector.material as ShaderMaterial;
+    expect(reflMat.transparent).toBe(true);
+    expect(reflMat.depthWrite).toBe(false);
+    expect(reflMat.uniforms.tNormalMap0.value).toBe(water.normalMap0);
+    expect(reflMat.uniforms.tNormalMap1.value).toBe(water.normalMap1);
+    expect(reflMat.fragmentShader).toContain('uOpacity');
+    expect(reflMat.fragmentShader).toContain('#include <tonemapping_fragment>');
+    expect(reflMat.fragmentShader).toContain('#include <colorspace_fragment>');
+
+    const ceilMat = water.ceilingMesh.material as ShaderMaterial;
+    expect(ceilMat.side).toBe(BackSide);
+    expect(ceilMat.fragmentShader).toContain('uOpacity');
+    expect(ceilMat.fragmentShader).toContain('#include <tonemapping_fragment>');
+    expect(ceilMat.fragmentShader).toContain('#include <colorspace_fragment>');
+
+    // Hero visible, ceiling hidden
+    water.update(1.25, 0.9, 0, -0.35);
+    expect(water.group.visible).toBe(true);
+    expect(water.reflector.visible).toBe(true);
+    expect(water.ceilingMesh.visible).toBe(false);
+    expect(water.group.position.y).toBeCloseTo(-0.35, 5);
+    expect(reflMat.uniforms.uTime.value).toBeCloseTo(1.25, 5);
+    expect(reflMat.uniforms.uOpacity.value).toBeCloseTo(0.9, 5);
+
+    // Dive: reflector off, underwater ceiling visible
+    water.update(2.0, 0.0, 0.55, -0.35);
+    expect(water.group.visible).toBe(true);
+    expect(water.reflector.visible).toBe(false);
+    expect(water.ceilingMesh.visible).toBe(true);
+    expect(ceilMat.uniforms.uOpacity.value).toBeCloseTo(0.55, 5);
+
+    // Off-hero / plated / finale: both hidden (zero reflection passes)
+    water.update(3.0, 0.0, 0.0, -0.35);
+    expect(water.group.visible).toBe(false);
+    expect(water.reflector.visible).toBe(false);
+
+    const reflectorDisposeSpy = vi.spyOn(water.reflector, 'dispose');
+    const rtDisposeSpy = vi.spyOn(rt, 'dispose');
+    const n0DisposeSpy = vi.spyOn(water.normalMap0, 'dispose');
+    const n1DisposeSpy = vi.spyOn(water.normalMap1, 'dispose');
+    const reflGeomDispose = vi.spyOn(water.reflector.geometry, 'dispose');
+    const ceilGeomDispose = vi.spyOn(water.ceilingMesh.geometry, 'dispose');
+    const reflMatDispose = vi.spyOn(reflMat, 'dispose');
+    const ceilMatDispose = vi.spyOn(ceilMat, 'dispose');
+
+    water.dispose();
+
+    expect(reflectorDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(rtDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(n0DisposeSpy).toHaveBeenCalledTimes(1);
+    expect(n1DisposeSpy).toHaveBeenCalledTimes(1);
+    expect(reflGeomDispose).toHaveBeenCalledTimes(1);
+    expect(ceilGeomDispose).toHaveBeenCalledTimes(1);
+    expect(reflMatDispose).toHaveBeenCalledTimes(1);
+    expect(ceilMatDispose).toHaveBeenCalledTimes(1);
   });
 });
