@@ -72,6 +72,13 @@ describe('approved design refinements', () => {
     expect(finaleCard).toContain('background: var(--color-finale-card-surface);');
     expect(finaleCard).toContain('color: var(--color-on-primary);');
 
+    const footerCard = ruleBody('.site-footer .finale-surface');
+    expect(footerCard).toContain('background: var(--color-finale-card-surface);');
+    expect(footerCard).toContain('color: var(--color-on-primary);');
+
+    const catchScrim = ruleBody('.catch-copy::before');
+    expect(catchScrim).toContain('background: var(--color-primary-frosted);');
+
     const canvasRule = ruleBody('.coastal-canvas');
     expect(canvasRule).toContain('opacity: 0;');
     expect(canvasRule).toContain('pointer-events: none;');

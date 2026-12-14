@@ -37,6 +37,7 @@ export interface MirrorWaterController {
     waterOpacity: number,
     underwaterCeilingOpacity: number,
     waterY: number,
+    waterZ?: number,
   ): void;
   dispose(): void;
 }
@@ -198,7 +199,7 @@ export function createMirrorWater(options: MirrorWaterOptions): MirrorWaterContr
   const normalMap0 = createProceduralWaveNormalMap(128, 0.0);
   const normalMap1 = createProceduralWaveNormalMap(128, 1.7);
 
-  const waterGeometry = new PlaneGeometry(14, 9);
+  const waterGeometry = new PlaneGeometry(14, 10);
   const texDim = options.isMobile ? 256 : 512;
 
   const waterShader = {
@@ -238,7 +239,7 @@ export function createMirrorWater(options: MirrorWaterOptions): MirrorWaterContr
   reflectorMat.uniforms.tNormalMap1.value = normalMap1;
 
   // Downward-facing underwater surface ceiling seen from below during the dive
-  const ceilingGeometry = new PlaneGeometry(14, 9);
+  const ceilingGeometry = new PlaneGeometry(14, 10);
   const ceilingMaterial = new ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
@@ -267,11 +268,12 @@ export function createMirrorWater(options: MirrorWaterOptions): MirrorWaterContr
     ceilingMesh,
     normalMap0,
     normalMap1,
-    update(elapsed, waterOpacity, underwaterCeilingOpacity, waterY) {
+    update(elapsed, waterOpacity, underwaterCeilingOpacity, waterY, waterZ = 0) {
       if (disposed) {
         return;
       }
       group.position.y = waterY;
+      group.position.z = waterZ;
       const showReflector = waterOpacity > 0.005;
       const showCeiling = underwaterCeilingOpacity > 0.005;
 

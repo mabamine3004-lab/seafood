@@ -95,7 +95,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
   {
     t: 0.0,
     fishPosDesktop: { x: 1.55, y: -0.05, z: 0.28 },
-    fishPosMobile: { x: 0.05, y: 0.52, z: 0.28 },
+    fishPosMobile: { x: 0.04, y: 0.2, z: 0.28 },
     plateTargetBlend: 0,
     plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
@@ -114,7 +114,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
   {
     t: 0.02,
     fishPosDesktop: { x: 1.55, y: -0.05, z: 0.28 },
-    fishPosMobile: { x: 0.05, y: 0.52, z: 0.28 },
+    fishPosMobile: { x: 0.04, y: 0.2, z: 0.28 },
     plateTargetBlend: 0,
     plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
@@ -133,7 +133,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
   {
     t: 0.2,
     fishPosDesktop: { x: 0.92, y: -0.02, z: 0.44 },
-    fishPosMobile: { x: 0.0, y: 0.42, z: 0.4 },
+    fishPosMobile: { x: 0.0, y: 0.14, z: 0.4 },
     plateTargetBlend: 0,
     plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
@@ -152,7 +152,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
   {
     t: 0.31,
     fishPosDesktop: { x: 0.67, y: -0.18, z: 0.61 },
-    fishPosMobile: { x: 0.08, y: 0.24, z: 0.56 },
+    fishPosMobile: { x: 0.1, y: 0.04, z: 0.56 },
     plateTargetBlend: 0,
     plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
@@ -171,7 +171,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
   {
     t: 0.42,
     fishPosDesktop: { x: 0.42, y: -0.34, z: 0.78 },
-    fishPosMobile: { x: 0.16, y: 0.06, z: 0.72 },
+    fishPosMobile: { x: 0.18, y: -0.14, z: 0.72 },
     plateTargetBlend: 0,
     plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
@@ -190,7 +190,7 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
   {
     t: 0.55,
     fishPosDesktop: { x: 0.42, y: -0.34, z: 0.62 },
-    fishPosMobile: { x: 0.08, y: 0.15, z: 0.58 },
+    fishPosMobile: { x: 0.12, y: -0.26, z: 0.58 },
     plateTargetBlend: 0.35,
     plateTargetBlendY: 0.5,
     plateTargetOffsetY: 0.22,
@@ -272,8 +272,8 @@ export const STORY_KEYFRAMES: readonly TimelineKeyframe[] = [
 export const FINALE_KEYFRAMES: readonly TimelineKeyframe[] = [
   {
     t: 0.0,
-    fishPosDesktop: { x: -1.65, y: 0.28, z: -0.45 },
-    fishPosMobile: { x: -0.95, y: 0.34, z: -0.25 },
+    fishPosDesktop: { x: -1.55, y: -0.42, z: -0.45 },
+    fishPosMobile: { x: -0.95, y: 0.22, z: -0.25 },
     plateTargetBlend: 0,
     plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
@@ -291,8 +291,8 @@ export const FINALE_KEYFRAMES: readonly TimelineKeyframe[] = [
   },
   {
     t: 0.45,
-    fishPosDesktop: { x: 0.35, y: 0.08, z: 0.25 },
-    fishPosMobile: { x: 0.18, y: 0.22, z: 0.25 },
+    fishPosDesktop: { x: 1.15, y: -0.24, z: 0.25 },
+    fishPosMobile: { x: 0.16, y: 0.34, z: 0.25 },
     plateTargetBlend: 0,
     plateTargetBlendY: 0,
     plateTargetOffsetY: 0,
@@ -310,8 +310,8 @@ export const FINALE_KEYFRAMES: readonly TimelineKeyframe[] = [
   },
   {
     t: 1.0,
-    fishPosDesktop: { x: 0.62, y: 0.16, z: 0.55 },
-    fishPosMobile: { x: 0.05, y: 0.3, z: 0.48 },
+    fishPosDesktop: { x: 0.42, y: -0.32, z: 0.55 },
+    fishPosMobile: { x: 0.04, y: 0.54, z: 0.48 },
     plateTargetBlend: 0,
     plateTargetBlendY: 0,
     plateTargetOffsetY: 0,

@@ -318,6 +318,7 @@ describe('static page rendering', () => {
     expect(page.querySelector('#visit.coastal-finale-band.visit-section')).not.toBeNull();
     expect(page.querySelector('#visit .visit-details.finale-surface')).not.toBeNull();
     expect(page.querySelector('footer.site-footer.coastal-finale-band')).not.toBeNull();
+    expect(page.querySelector('footer.site-footer .footer-grid.finale-surface')).not.toBeNull();
 
     const catchStage = page.querySelector('#catch [data-reveal-group] .catch-stage.reveal');
     const shimmer = catchStage?.querySelector('.catch-shimmer');

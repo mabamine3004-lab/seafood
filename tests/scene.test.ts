@@ -233,6 +233,7 @@ import {
   loadFinaleBackdropTexture,
 } from '../src/client/scene/underwaterFinale';
 import {
+  getHeroWaterPlacement,
   mountCoastalScene,
   projectStageCenterToWorld,
   readSceneTokens,
@@ -243,7 +244,9 @@ import {
   createEmptyTimelinePose,
   evaluateFinaleTimeline,
   evaluateStoryTimeline,
+  FINALE_KEYFRAMES,
   resolveSceneDomain,
+  STORY_KEYFRAMES,
 } from '../src/client/scene/scrollTimeline';
 
 const site: SiteConfig = siteJson;
@@ -1378,12 +1381,13 @@ describe('hero planar mirror water', () => {
     expect(ceilMat.fragmentShader).toContain('#include <tonemapping_fragment>');
     expect(ceilMat.fragmentShader).toContain('#include <colorspace_fragment>');
 
-    // Hero visible, ceiling hidden
-    water.update(1.25, 0.9, 0, -0.35);
+    // Hero visible, ceiling hidden, waterZ forwarded to group.position.z
+    water.update(1.25, 0.9, 0, -0.35, 0.9);
     expect(water.group.visible).toBe(true);
     expect(water.reflector.visible).toBe(true);
     expect(water.ceilingMesh.visible).toBe(false);
     expect(water.group.position.y).toBeCloseTo(-0.35, 5);
+    expect(water.group.position.z).toBeCloseTo(0.9, 5);
     expect(reflMat.uniforms.uTime.value).toBeCloseTo(1.25, 5);
     expect(reflMat.uniforms.uOpacity.value).toBeCloseTo(0.9, 5);
 
@@ -1418,6 +1422,56 @@ describe('hero planar mirror water', () => {
     expect(ceilGeomDispose).toHaveBeenCalledTimes(1);
     expect(reflMatDispose).toHaveBeenCalledTimes(1);
     expect(ceilMatDispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('projects mobile hero mirror reflections strictly inside PlaneGeometry(14, 10) above hero copy and clears text in finale corridors', () => {
+    const mobileWater = getHeroWaterPlacement(false);
+    const desktopWater = getHeroWaterPlacement(true);
+    expect(desktopWater).toEqual({ y: -0.36, z: 0 });
+    expect(mobileWater).toEqual({ y: -0.1, z: 0.9 });
+
+    const mobileCam = new PerspectiveCamera(38, 390 / 844, 0.1, 45);
+    mobileCam.position.set(0, 0.15, 6.2);
+    mobileCam.lookAt(0, 0, 0);
+    mobileCam.updateMatrixWorld();
+
+    for (const t of [0, 0.02, 0.2]) {
+      const kf = STORY_KEYFRAMES.find((k) => k.t === t)!;
+      expect(kf).toBeDefined();
+
+      // Fish center projects vertically above hero copy (ndcY > -0.35)
+      const fishNdc = new Vector3(
+        kf.fishPosMobile.x,
+        kf.fishPosMobile.y,
+        kf.fishPosMobile.z,
+      ).project(mobileCam);
+      expect(fishNdc.y).toBeGreaterThan(-0.35);
+
+      // Reflected virtual fish across y = mobileWater.y
+      const reflectedY = 2 * mobileWater.y - kf.fishPosMobile.y;
+      const rayDy = reflectedY - mobileCam.position.y;
+      const hitFactor = (mobileWater.y - mobileCam.position.y) / rayDy;
+      expect(hitFactor).toBeGreaterThan(0);
+      expect(hitFactor).toBeLessThan(1);
+
+      const hitZ = mobileCam.position.z + (kf.fishPosMobile.z - mobileCam.position.z) * hitFactor;
+      const planeDepth = 10;
+      const uvY = 0.5 - (hitZ - mobileWater.z) / planeDepth;
+      expect(uvY).toBeGreaterThanOrEqual(0.14);
+      expect(uvY).toBeLessThanOrEqual(0.75);
+
+      const edgeY = MathUtils.smoothstep(uvY, 0, 0.24) * (1 - MathUtils.smoothstep(uvY, 0.55, 1));
+      expect(edgeY).toBeGreaterThan(0.1);
+    }
+
+    // Finale corridors clear #visit-title on desktop (f = 0.45) and sit above footer on both viewports (f = 1.0)
+    const finaleMid = FINALE_KEYFRAMES.find((k) => k.t === 0.45)!;
+    expect(finaleMid.fishPosDesktop.x).toBeGreaterThanOrEqual(1.0);
+    expect(finaleMid.fishPosDesktop.y).toBeLessThan(0);
+
+    const finaleEnd = FINALE_KEYFRAMES.find((k) => k.t === 1.0)!;
+    expect(finaleEnd.fishPosDesktop.y).toBeLessThan(0);
+    expect(finaleEnd.fishPosMobile.y).toBeGreaterThanOrEqual(0.5);
   });
 });
 

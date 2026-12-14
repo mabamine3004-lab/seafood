@@ -306,27 +306,29 @@ export function renderPageHtml(site: SiteConfig, menu: MenuData): string {
       </section>
     </main>
     <footer class="site-footer coastal-finale-band">
-      <div class="container footer-grid">
-        <div>
-          <p class="footer-brand">${restaurantName}</p>
-          <address class="footer-address">${renderAddress(site)}</address>
-        </div>
-        <div>
-          <p class="footer-heading">Opening hours</p>
-          ${renderHours(site.visit.hours, true)}
-        </div>
-        <div>
-          <p class="footer-heading">Follow the coast</p>
-          <nav aria-label="Social">
-            <ul class="footer-list" role="list">
-              ${site.social
-                .map(
-                  (social) =>
-                    `<li><a href="${escapeHtml(social.href)}">${escapeHtml(social.label)}</a></li>`,
-                )
-                .join('')}
-            </ul>
-          </nav>
+      <div class="container">
+        <div class="footer-grid finale-surface">
+          <div>
+            <p class="footer-brand">${restaurantName}</p>
+            <address class="footer-address">${renderAddress(site)}</address>
+          </div>
+          <div>
+            <p class="footer-heading">Opening hours</p>
+            ${renderHours(site.visit.hours, true)}
+          </div>
+          <div>
+            <p class="footer-heading">Follow the coast</p>
+            <nav aria-label="Social">
+              <ul class="footer-list" role="list">
+                ${site.social
+                  .map(
+                    (social) =>
+                      `<li><a href="${escapeHtml(social.href)}">${escapeHtml(social.label)}</a></li>`,
+                  )
+                  .join('')}
+              </ul>
+            </nav>
+          </div>
         </div>
       </div>
     </footer>

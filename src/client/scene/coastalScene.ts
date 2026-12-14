@@ -361,6 +361,11 @@ export function readSceneTokens(doc: Document, win: Window): SceneTokens {
   };
 }
 
+/** Returns responsive hero water plane placement (y, z) so planar reflections stay within bounds on mobile and desktop. */
+export function getHeroWaterPlacement(isWide: boolean): { y: number; z: number } {
+  return isWide ? { y: -0.36, z: 0 } : { y: -0.1, z: 0.9 };
+}
+
 /** Projects the center of `.catch-stage` in DOM coordinates onto the z = 0 Three.js world plane. */
 export function projectStageCenterToWorld(
   stageRect: RectLike,
@@ -942,12 +947,13 @@ export async function mountCoastalScene(
 
     const isWide = (win.innerWidth || stageWidth) >= 768;
     const heroFishScale = isWide ? 1.55 : 1.08;
+    const waterPlacement = getHeroWaterPlacement(isWide);
 
     if (domain === 'curtain') {
       lastDomain = 'curtain';
       fishRig.visible = false;
       plateGroup.visible = false;
-      mirrorWater?.update(elapsed, 0, 0, isWide ? -0.36 : 0.08);
+      mirrorWater?.update(elapsed, 0, 0, waterPlacement.y, waterPlacement.z);
       underwaterFinale?.update(elapsed, 0);
       if (postProcessing) {
         postProcessing.render(elapsed);
@@ -1058,7 +1064,8 @@ export async function mountCoastalScene(
       elapsed,
       _pose.waterOpacity,
       _pose.underwaterCeilingOpacity,
-      isWide ? -0.36 : 0.08,
+      waterPlacement.y,
+      waterPlacement.z,
     );
     underwaterFinale?.update(elapsed, _pose.finaleOpacity);
 
