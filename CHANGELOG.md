@@ -4,7 +4,30 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
-WI-4 immersive 3D coastal redesign, targeting version `2.0.0` (see `docs/factory/WI-4/07-release-notes.md` and `docs/factory/WI-4/04-implementation.md`), replacing the WI-2 inline-SVG sea-to-plate story with a real-time Three.js WebGL experience built from Meshy 3D assets and the v2.0.0 coastal design system (`DESIGN.md`).
+WI-5 cinematic fish motion update, targeting version `2.1.0` (see `docs/factory/WI-5/07-release-notes.md` and `docs/factory/WI-5/04-implementation.md`), upgrading the 3D European sea bream to skeletal bone-driven swimming, keyframed full-page scroll choreography, planar mirror hero water, an underwater finale behind Visit us and Footer, and adaptive resolution scaling.
+
+### Added
+
+- Build-time `@gltf-transform` rigging pipeline (`scripts/rig-fish.mjs`, `npm run rig:fish`) generating `public/models/sea-bream-rigged.glb` (`15` joints: `12` spine bones `Spine_00`..`Spine_11` + `3` fin flutter bones `Fin_Pectoral_L`, `Fin_Pectoral_R`, `Fin_Dorsal`; partitioned `SeaBreamBody`/`SeaBreamFins`/`SeaBreamEyes` primitives; baked seamless `1.4 s` looping `Swim` `AnimationClip`; `meshopt` + quantization + WebP, `190,474 B` / `186.0 KB` gzipped).
+- Two-layer `fishRig` keyframed scroll choreography (`src/client/scene/scrollTimeline.ts`) covering hero scale-in, horizontal drift, restrained `-34°` dive roll with scale pulses and underwater `#8FD2EA` tint shift, Catch of the Day plate landing (tapering skeletal swim weight cleanly to `0`), and calm underwater finale entry/turn with deterministic reverse scrolling and non-hijacked native scroll.
+- Parented `SpotLight` on `fishRig`, `MeshPhysicalMaterial` clearcoat + iridescence (plus desktop-only fin `transmission` and glossy `0.15`-roughness eyes), and `<= 3°` eased mouse camera tilt on fine-pointer desktop (`0°` on touch and reduced motion).
+- Planar `Reflector` + `Water2`-style dual-normal flow-map hero mirror water (`src/client/scene/mirrorWater.ts`) plus subtle downward-facing dive water ceiling, replacing `public/models/ocean-surface.glb` at runtime.
+- Underwater finale behind `#visit` and `<footer>` (`scripts/render-finale-backdrop.mjs`, `src/client/scene/underwaterFinale.ts`) featuring our own rendered pelagic backdrop (`public/images/finale-sea-backdrop.avif` `3.2 KB` / `.webp` `7.8 KB`), 4 `#040E17` abyssal edge-mask planes, analytic GLSL light-shimmer and 5-shaft sun-ray shaders (`0 KB` video), cyan/violet rim `PointLight`s, and `48`/`84` drifting particles behind high-contrast `finale-scrim` / `finale-card-surface` Visit us and Footer surfaces.
+- Desktop-only alpha-preserving `EffectComposer` post-processing (`src/client/scene/postProcessing.ts`: `UnrealBloomPass`, `7%` film grain, `+8%` saturation, `OutputPass`).
+- Adaptive resolution scaling (`src/client/scene/adaptiveResolution.ts`: `1.5` mobile / `2.0` desktop cap stepping down below `50 fps` to `0.75` floor) plus a `< 30 fps` for `3 s` runtime safety net switching cleanly to static fallback (`src/client/sceneEligibility.ts`).
+
+### Changed
+
+- Updated `DESIGN.md`, `src/styles/tokens.css`, `src/render/page.ts`, and `src/styles/main.css` to mount one fixed shared `.coastal-canvas-stage` behind `.coastal-story-band` and `.coastal-finale-band` while `#menu`, `#about`, and `#reservations` act as `z-index: 4` opaque curtains hiding camera and finale transitions (`IntersectionObserver` pauses `requestAnimationFrame` behind middle curtains).
+- Removed the `navigator.hardwareConcurrency <= 4` initial static fallback block per Board Note (ADR-6), keeping the 4 initial gates (`prefers-reduced-motion`, Save-Data, `deviceMemory <= 2`, and missing WebGL) paired with adaptive resolution.
+
+### Removed
+
+- Completely removed the WI-4 GPU vertex swim shader (`onBeforeCompile`, `uSwimPhase`, `uSwimAmp`, `sea-bream-swim-v1`) and runtime fetches of `public/models/ocean-surface.glb`.
+
+## [2.0.0] - WI-4 baseline
+
+WI-4 immersive 3D coastal redesign (see `docs/factory/WI-4/07-release-notes.md` and `docs/factory/WI-4/04-implementation.md`), replacing the WI-2 inline-SVG sea-to-plate story with a real-time Three.js WebGL experience built from Meshy 3D assets and the v2.0.0 coastal design system (`DESIGN.md`).
 
 ### Added
 

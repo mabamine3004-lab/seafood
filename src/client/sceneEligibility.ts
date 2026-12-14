@@ -2,7 +2,6 @@ export type FallbackReason =
   | 'reduced-motion'
   | 'save-data'
   | 'low-memory'
-  | 'low-cores'
   | 'no-webgl';
 
 export interface SceneEligibilityResult {
@@ -19,6 +18,7 @@ export interface CoastalSceneModule {
     doc: Document,
     win: Window,
     signal?: AbortSignal,
+    onPerformanceFallback?: () => void,
   ): Promise<CoastalSceneController | null>;
 }
 
@@ -70,10 +70,6 @@ export function evaluate3DEligibility(
 
   if (typeof capNav.deviceMemory === 'number' && capNav.deviceMemory <= 2) {
     return { eligible: false, reason: 'low-memory' };
-  }
-
-  if (typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 4) {
-    return { eligible: false, reason: 'low-cores' };
   }
 
   try {
@@ -333,7 +329,12 @@ export function initCoastalScene(
         fallback();
         return;
       }
-      const mounted = await mod.mountCoastalScene(doc, win, abortController?.signal);
+      const mounted = await mod.mountCoastalScene(
+        doc,
+        win,
+        abortController?.signal,
+        fallback,
+      );
       if (disposed || motionQuery?.matches) {
         mounted?.destroy();
         fallback();

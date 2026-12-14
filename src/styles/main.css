@@ -73,6 +73,7 @@ figure {
 .skip-link,
 .site-header,
 .coastal-story-band,
+.coastal-finale-band,
 .hero,
 .catch-section,
 .site-footer {
@@ -274,22 +275,23 @@ section[id] {
 
 .coastal-story-band {
   position: relative;
-  isolation: isolate;
   background: var(--color-primary-deep);
   color: var(--color-on-primary);
 }
 
 .coastal-canvas-stage {
-  position: sticky;
-  inset-block-start: 0;
+  position: fixed;
+  inset: 0;
   z-index: 1;
   inline-size: 100%;
   block-size: 100vh;
   block-size: 100svh;
-  margin-block-end: -100vh;
-  margin-block-end: -100svh;
   overflow: hidden;
   pointer-events: none;
+}
+
+:root[data-scene-state="fallback"] .coastal-canvas-stage {
+  display: none;
 }
 
 .coastal-canvas {
@@ -329,7 +331,7 @@ section[id] {
 
 .hero::after {
   inset-block-start: auto;
-  block-size: 62%;
+  block-size: 50%;
   background: linear-gradient(
     to top,
     var(--color-primary-scrim) 28%,
@@ -435,7 +437,19 @@ section[id] {
 }
 
 .catch-copy {
+  position: relative;
+  isolation: isolate;
   max-inline-size: var(--prose-measure);
+}
+
+.catch-copy::before {
+  position: absolute;
+  inset: calc(-1 * var(--space-md));
+  z-index: -1;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-frosted);
+  content: "";
+  pointer-events: none;
 }
 
 .catch-copy h2 {
@@ -506,6 +520,12 @@ section[id] {
   transform: translate3d(var(--motion-shimmer-start), 0, 0);
 }
 
+#menu {
+  position: relative;
+  z-index: 4;
+  background: var(--color-surface);
+}
+
 .menu-grid {
   display: grid;
   gap: var(--space-2xl) var(--space-lg);
@@ -571,6 +591,8 @@ section[id] {
 
 .about-section,
 .reservations-section {
+  position: relative;
+  z-index: 4;
   background: var(--color-surface-warm);
 }
 
@@ -842,6 +864,84 @@ section[id] {
 .site-footer {
   padding-block: var(--space-3xl);
   background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.coastal-finale-band {
+  position: relative;
+  background: var(--color-primary-deep);
+  color: var(--color-on-primary);
+}
+
+.coastal-finale-band::before {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  content: "";
+  background: linear-gradient(
+    to bottom,
+    var(--color-finale-scrim) 0%,
+    var(--color-finale-scrim) 28%,
+    var(--color-primary-transparent) 48%
+  );
+  pointer-events: none;
+}
+
+.coastal-finale-band > .container {
+  position: relative;
+  z-index: 3;
+}
+
+.visit-section .finale-surface,
+.visit-section .map-placeholder {
+  padding: var(--space-lg);
+  border-radius: var(--radius-sm);
+  background: var(--color-finale-card-surface);
+  color: var(--color-on-primary);
+}
+
+.site-footer .finale-surface {
+  padding: var(--space-lg);
+  border-radius: var(--radius-sm);
+  background: var(--color-finale-card-surface);
+  color: var(--color-on-primary);
+}
+
+.visit-section .map-placeholder svg {
+  color: var(--color-on-finale-muted);
+}
+
+.visit-section .map-coordinates {
+  color: var(--color-on-finale-muted);
+}
+
+.visit-section .hours-row {
+  border-block-end-color: var(--color-stage-seam);
+}
+
+.visit-section .contact-links a:hover {
+  color: var(--color-tertiary-light);
+}
+
+.site-footer.coastal-finale-band {
+  padding-block-start: var(--space-section-gap);
+  background: var(--color-primary-deep);
+}
+
+.site-footer.coastal-finale-band::before {
+  background: linear-gradient(
+    to top,
+    var(--color-finale-scrim) 55%,
+    var(--color-primary-transparent) 100%
+  );
+}
+
+.site-footer .footer-address,
+.site-footer .footer-list {
+  color: var(--color-on-finale-muted);
+}
+
+.site-footer .footer-list a {
   color: var(--color-on-primary);
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "salt-and-tide-restaurant",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,13 +9,21 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint:design": "npx -y @google/design.md lint DESIGN.md"
+    "lint:design": "npx -y @google/design.md lint DESIGN.md",
+    "rig:fish": "node scripts/rig-fish.mjs",
+    "render:finale-backdrop": "node scripts/render-finale-backdrop.mjs"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@testing-library/dom": "^10.4.1",
     "@types/node": "^24.9.2",
     "@types/three": "^0.187.0",
     "jsdom": "^27.0.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
     "typescript": "^5.9.3",
     "vite": "^7.2.2",
     "vitest": "^3.2.4"

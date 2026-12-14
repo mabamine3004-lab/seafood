@@ -299,18 +299,26 @@ describe('static page rendering', () => {
     expect(storyBand?.querySelector('#home')).not.toBeNull();
     expect(storyBand?.querySelector('#catch')).not.toBeNull();
 
-    const stages = storyBand?.querySelectorAll('.coastal-canvas-stage');
+    const stages = page.querySelectorAll('.coastal-canvas-stage');
     const canvases = page.querySelectorAll('canvas.coastal-canvas');
     expect(stages).toHaveLength(1);
     expect(canvases).toHaveLength(1);
 
-    const stage = stages?.[0];
+    const stage = stages[0];
     const canvas = canvases[0];
-    expect(stage?.getAttribute('aria-hidden')).toBe('true');
-    expect(stage?.hasAttribute('tabindex')).toBe(false);
+    expect(stage.parentElement).toBe(page.body);
+    expect(stage.previousElementSibling?.tagName).toBe('HEADER');
+    expect(stage.nextElementSibling?.tagName).toBe('MAIN');
+    expect(stage.getAttribute('aria-hidden')).toBe('true');
+    expect(stage.hasAttribute('tabindex')).toBe(false);
     expect(canvas.getAttribute('aria-hidden')).toBe('true');
     expect(canvas.hasAttribute('tabindex')).toBe(false);
-    expect(stage?.querySelector('[tabindex], a, button, input, select, textarea')).toBeNull();
+    expect(stage.querySelector('[tabindex], a, button, input, select, textarea')).toBeNull();
+
+    expect(page.querySelector('#visit.coastal-finale-band.visit-section')).not.toBeNull();
+    expect(page.querySelector('#visit .visit-details.finale-surface')).not.toBeNull();
+    expect(page.querySelector('footer.site-footer.coastal-finale-band')).not.toBeNull();
+    expect(page.querySelector('footer.site-footer .footer-grid.finale-surface')).not.toBeNull();
 
     const catchStage = page.querySelector('#catch [data-reveal-group] .catch-stage.reveal');
     const shimmer = catchStage?.querySelector('.catch-shimmer');
