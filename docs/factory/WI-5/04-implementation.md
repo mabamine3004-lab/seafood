@@ -50,8 +50,8 @@ All 12 tasks from `docs/factory/WI-5/03-plan.md` were implemented in order on br
 | **Combined runtime GLBs gzipped** | `388,531 B` (**`379.4 KB`**) | **`<= 650 KB` gz** | Pass |
 | `finale-sea-backdrop.avif` / `.webp` (`1600×1000`) | `3,263 B` (`3.2 KB`) / `7,974 B` (`7.8 KB`) | **`<= 150 KB`** | Pass |
 | Looping finale video layers | `0 B` (analytic GLSL shimmer + sun-ray shaders) | **`<= 300 KB` total** | Pass |
-| Entry JS bundle (`dist/assets/index-*.js`) | `17.01 KB` (`6.13 KB` Vite gz / `6,130 B` `gzip -9`; `0` Three.js/decoder/post/Reflector refs) | Zero sync Three.js (`AC20`) | Pass |
-| Deferred scene chunk (`dist/assets/coastalScene-*.js`) | `734.61 KB` (`188.63 KB` Vite gz / `188,020 B` `gzip -9`) | `<= 215.76 KB` (`+12.87 KB` vs `175.76 KB` baseline, **`<= +40 KB`**) | Pass |
+| Entry JS bundle (`dist/assets/index-*.js`) | `17.01 KB` (`6.13 KB` Vite gz / `6,182 B` `gzip -9`; `0` Three.js/decoder/post/Reflector refs) | Zero sync Three.js (`AC20`) | Pass |
+| Deferred scene chunk (`dist/assets/coastalScene-*.js`) | `734.72 KB` (`188.68 KB` Vite gz / `186,659 B` `gzip -9`) | `<= 215.76 KB` (`+12.92 KB` vs `175.76 KB` baseline, **`<= +40 KB`**) | Pass |
 | Legacy swim shader (`uSwimPhase`, `uSwimAmp`, `sea-bream-swim-v1`) | `0` occurrences in `src/` and `dist/` | `0` occurrences (`AC6`) | Pass |
 | `peachweb.io` assets, shaders, code, or copy | `0` (`peachweb` appears only in provenance negation notes) | `0` (`AC3`) | Pass |
 
@@ -77,9 +77,9 @@ npm run preview
 
 ### Verification Results (after final rework edits)
 - `npm run lint:design`: exited `0` (`0` errors, `0` warnings; `46` colors, `10` typography scales, `4` rounding levels, `21` spacing tokens, `37` components).
-- `npm test`: exited `0` — `5` test files passed, **`95/95` tests passed** (`tests/design.test.ts` `11`, `tests/render.test.ts` `19`, `tests/motion.test.ts` `7`, `tests/interaction.test.ts` `36`, `tests/scene.test.ts` `22`).
-- `npm run build`: `tsc --noEmit && vite build` exited `0`.
-- `chrome-devtools` preview smoke check (`1280×800` desktop & `390×844` mobile): verified Hero, Catch of the Day, and Visit/Footer finale rendering, `scrollWidth === innerWidth` (`1280` / `390`), `0` console errors, `0` failed requests, and `0` requests for `ocean-surface.glb`.
+- `npm test`: exited `0` — `5` test files passed, **`96/96` tests passed** (`tests/design.test.ts` `11`, `tests/render.test.ts` `19`, `tests/motion.test.ts` `7`, `tests/interaction.test.ts` `36`, `tests/scene.test.ts` `23`).
+- `npm run build`: `tsc --noEmit && vite build` exited `0` (`dist/index.html` `26.77 kB` / `5.92 kB` gz, `dist/assets/index-DB6gJ96X.css` `29.94 kB` / `5.95 kB` gz, `dist/assets/index-BPgrgHts.js` `17.01 kB` / `6.13 kB` gz, `dist/assets/coastalScene-Dly92lbW.js` `734.72 kB` / `188.68 kB` gz).
+- `chrome-devtools` preview smoke check (`1280×800` desktop & `390×844` mobile on `?sceneSafetyNet=off`): verified Hero mirror water reflection on mobile and desktop, `#catch` dive readability, `#visit` and `<footer>` `.finale-surface` scrimming and open-water fish corridors, reverse scroll back to `#home`, `scrollWidth === innerWidth` (`1280` / `390`), `0` console errors, and `0` requests for `ocean-surface.glb`.
 
 ---
 
@@ -114,6 +114,24 @@ Addressed all 5 blocking findings and all 6 non-blocking findings from `docs/fac
 
 ---
 
+## QA Rework (Round 2) — Findings & Fixes
+
+Addressed both blocking defects reported in `docs/factory/WI-5/06-qa-report.md` (commit `4617b60`):
+
+1. **Defect 1 (`AC12`) — Missing Hero Mirror Water Reflection on Mobile (`390×844`)**:
+   - **Root Cause**: `coastalScene.ts` placed `mirrorWater` at `waterY = 0.08` on mobile while `fishPosMobile.y` sat at `0.52` (`0.42` at `t = 0.20`) and `camera.position.y = 0.15`, projecting the reflected ray to `z = +5.387` outside `PlaneGeometry(14, 9)` (`z ∈ [-4.5, +4.5]`) where `edgeY` faded to `0`.
+   - **Fix**: Added `getHeroWaterPlacement(isWide)` in `src/client/scene/coastalScene.ts` returning `{ y: -0.1, z: 0.9 }` on mobile (and `{ y: -0.36, z: 0 }` on desktop), extended `PlaneGeometry(14, 10)` and added `waterZ` positioning in `src/client/scene/mirrorWater.ts`, lowered mobile hero `fishPosMobile.y` (`0.20 → 0.14`) in `src/client/scene/scrollTimeline.ts`, tightened mobile `.hero::after` scrim to `block-size: 50%` in `src/styles/main.css` so the reflection sits cleanly above the hero copy, and updated the choreography table in `DESIGN.md`.
+   - **Test & Verification**: Added geometric reflection-bounds regression test in `tests/scene.test.ts` (`uvY ∈ [0.14, 0.75]`, `edgeY > 0.1`, `ndcY > -0.35`) and verified the flowing planar reflection directly beneath the fish in Chrome at `390×844` and `1280×800`.
+
+2. **Defect 2 (`AC14`, `AC26`) — Unscrimmed Foreground Text Over Bright Lit 3D Fish in Mobile `#catch`, Mobile `<footer>`, and Desktop `#visit` Heading**:
+   - **Fix**:
+     - Added localized `.catch-copy::before` (`background: var(--color-primary-frosted)`) in `src/styles/main.css` and lowered mobile dive `fishPosMobile.y` during `t ∈ [0.31, 0.55]` (`0.04 → -0.14 → -0.26`) in `src/client/scene/scrollTimeline.ts`.
+     - Wrapped footer columns in `<div class="footer-grid finale-surface">` in `src/render/page.ts`, styled `.site-footer .finale-surface` with `var(--color-finale-card-surface)` in `src/styles/main.css`, and extended `.coastal-finale-band::before` (`28%`→`48%`) and `.site-footer.coastal-finale-band::before` (`55%`→`100%`).
+     - Routed `FINALE_KEYFRAMES` (`src/client/scene/scrollTimeline.ts` & `DESIGN.md`) into clear open-water corridors (`f = 0.45` desktop `(1.15, -0.24, 0.25)` below `#visit-title`; `f = 1.0` desktop `(0.42, -0.32, 0.55)` and mobile `(0.04, 0.54, 0.48)` above the footer card).
+   - **Test & Verification**: Added assertions in `tests/design.test.ts` (`.site-footer .finale-surface`, `.catch-copy::before`), `tests/render.test.ts` (`footer.site-footer .footer-grid.finale-surface`), and `tests/scene.test.ts` (finale corridor keyframe bounds), and verified clear foreground contrast in Chrome at `390×844` (`#catch` dive, `#visit`, `<footer>`) and `1280×800` (`#visit`, `<footer>`).
+
+---
+
 ## Stage Tool & Skill Usage Log (`AC1`)
 
 - **Skills read**:
@@ -135,4 +153,5 @@ Addressed all 5 blocking findings and all 6 non-blocking findings from `docs/fac
     - **AC2 Rigged Fish Quality Gate**: Rendered `public/models/sea-bream-rigged.glb` via `AnimationMixer` at `t = 0.35 s` (side flank & top-down S-curve) and `t = 1.05 s` (head-on opposite peak) in Chromium; confirmed clean spine wave, smooth pectoral/dorsal fin articulation, and zero tearing/pinching.
     - **Desktop `1280×800` & Mobile `390×844` Smoke Checks** (using `?sceneSafetyNet=off` to hold live 3D across multi-section inspection under container SwiftShader): verified `#home` hero poster alpha preservation + mirror water reflection, dive transition, `#catch` motionless plated fish on stoneware plate, `#menu` opaque curtain, `#visit` + `<footer>` underwater finale (fixed inverted edge-mask fade orientation & visit/footer scrim seam spotted on first check), deterministic scroll back up to `#home`, `0` horizontal overflow (`scrollWidth === 1280` / `390`), `0` console errors, `0` failed network requests, and `0` requests for `ocean-surface.glb`.
     - **`prefers-reduced-motion: reduce` (`390×844`)**: verified `data-scene-state="fallback"`, `.coastal-canvas-stage` `display: none`, `0` requests for `coastalScene-*.js` or `.glb` files, and `0` console messages.
+    - **QA Round-2 Rework Checks (`390×844` mobile & `1280×800` desktop on `?sceneSafetyNet=off`)**: verified hero mirror water reflection directly beneath the fish on mobile and desktop, `.catch-copy` scrim & mobile dive fish clearance (`scrollY = 420`), `#visit` heading & `.finale-surface` footer card contrast (`scrollY = 5050` / `7856` / bottom), reverse scroll back to `scrollY = 0` (`1280×800`), `scrollWidth === innerWidth` (`390` / `1280`), and `0` console errors.
   - Note: Inspected `node_modules/three/examples/jsm/objects/Reflector.js`, `postprocessing/EffectComposer.js`, `postprocessing/RenderPass.js`, `postprocessing/UnrealBloomPass.js`, `postprocessing/OutputPass.js`, and `shaders/OutputShader.js` directly to confirm `Reflector.dispose()` and `EffectComposer` alpha preservation.
