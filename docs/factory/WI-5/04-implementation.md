@@ -50,8 +50,8 @@ All 12 tasks from `docs/factory/WI-5/03-plan.md` were implemented in order on br
 | **Combined runtime GLBs gzipped** | `388,531 B` (**`379.4 KB`**) | **`<= 650 KB` gz** | Pass |
 | `finale-sea-backdrop.avif` / `.webp` (`1600×1000`) | `3,263 B` (`3.2 KB`) / `7,974 B` (`7.8 KB`) | **`<= 150 KB`** | Pass |
 | Looping finale video layers | `0 B` (analytic GLSL shimmer + sun-ray shaders) | **`<= 300 KB` total** | Pass |
-| Entry JS bundle (`dist/assets/index-*.js`) | `17.01 KB` (`6.13 KB` Vite gz / `6,182 B` `gzip -9`; `0` Three.js/decoder/post/Reflector refs) | Zero sync Three.js (`AC20`) | Pass |
-| Deferred scene chunk (`dist/assets/coastalScene-*.js`) | `734.72 KB` (`188.68 KB` Vite gz / `186,659 B` `gzip -9`) | `<= 215.76 KB` (`+12.92 KB` vs `175.76 KB` baseline, **`<= +40 KB`**) | Pass |
+| Entry JS bundle (`dist/assets/index-*.js`) | `17.01 KB` (`6.13 KB` Vite gz / `6,180 B` `gzip -9`; `0` Three.js/decoder/post/Reflector refs) | Zero sync Three.js (`AC20`) | Pass |
+| Deferred scene chunk (`dist/assets/coastalScene-*.js`) | `734.83 KB` (`188.70 KB` Vite gz / `186,678 B` `gzip -9`) | `<= 215.76 KB` (`+12.94 KB` vs `175.76 KB` baseline, **`<= +40 KB`**) | Pass |
 | Legacy swim shader (`uSwimPhase`, `uSwimAmp`, `sea-bream-swim-v1`) | `0` occurrences in `src/` and `dist/` | `0` occurrences (`AC6`) | Pass |
 | `peachweb.io` assets, shaders, code, or copy | `0` (`peachweb` appears only in provenance negation notes) | `0` (`AC3`) | Pass |
 
@@ -77,9 +77,9 @@ npm run preview
 
 ### Verification Results (after final rework edits)
 - `npm run lint:design`: exited `0` (`0` errors, `0` warnings; `46` colors, `10` typography scales, `4` rounding levels, `21` spacing tokens, `37` components).
-- `npm test`: exited `0` — `5` test files passed, **`96/96` tests passed** (`tests/design.test.ts` `11`, `tests/render.test.ts` `19`, `tests/motion.test.ts` `7`, `tests/interaction.test.ts` `36`, `tests/scene.test.ts` `23`).
-- `npm run build`: `tsc --noEmit && vite build` exited `0` (`dist/index.html` `26.77 kB` / `5.92 kB` gz, `dist/assets/index-DB6gJ96X.css` `29.94 kB` / `5.95 kB` gz, `dist/assets/index-BPgrgHts.js` `17.01 kB` / `6.13 kB` gz, `dist/assets/coastalScene-Dly92lbW.js` `734.72 kB` / `188.68 kB` gz).
-- `chrome-devtools` preview smoke check (`1280×800` desktop & `390×844` mobile on `?sceneSafetyNet=off`): verified Hero mirror water reflection on mobile and desktop, `#catch` dive readability, `#visit` and `<footer>` `.finale-surface` scrimming and open-water fish corridors, reverse scroll back to `#home`, `scrollWidth === innerWidth` (`1280` / `390`), `0` console errors, and `0` requests for `ocean-surface.glb`.
+- `npm test`: exited `0` — `5` test files passed, **`97/97` tests passed** (`tests/design.test.ts` `11`, `tests/render.test.ts` `19`, `tests/motion.test.ts` `7`, `tests/interaction.test.ts` `36`, `tests/scene.test.ts` `24`).
+- `npm run build`: `tsc --noEmit && vite build` exited `0` (`dist/index.html` `26.77 kB` / `5.92 kB` gz, `dist/assets/index-DB6gJ96X.css` `29.94 kB` / `5.95 kB` gz, `dist/assets/index-BtDlfrGA.js` `17.01 kB` / `6.13 kB` gz, `dist/assets/coastalScene-TfsAhZcJ.js` `734.83 kB` / `188.70 kB` gz).
+- `chrome-devtools` preview smoke check (prior QA round-2 verification on `?sceneSafetyNet=off` at `1280×800` desktop & `390×844` mobile): verified Hero mirror water reflection on mobile and desktop, `#catch` dive readability, `#visit` and `<footer>` `.finale-surface` scrimming and open-water fish corridors, reverse scroll back to `#home`, `scrollWidth === innerWidth` (`1280` / `390`), `0` console errors, and `0` requests for `ocean-surface.glb`.
 
 ---
 
@@ -129,6 +129,26 @@ Addressed both blocking defects reported in `docs/factory/WI-5/06-qa-report.md` 
      - Wrapped footer columns in `<div class="footer-grid finale-surface">` in `src/render/page.ts`, styled `.site-footer .finale-surface` with `var(--color-finale-card-surface)` in `src/styles/main.css`, and extended `.coastal-finale-band::before` (`28%`→`48%`) and `.site-footer.coastal-finale-band::before` (`55%`→`100%`).
      - Routed `FINALE_KEYFRAMES` (`src/client/scene/scrollTimeline.ts` & `DESIGN.md`) into clear open-water corridors (`f = 0.45` desktop `(1.15, -0.24, 0.25)` below `#visit-title`; `f = 1.0` desktop `(0.42, -0.32, 0.55)` and mobile `(0.04, 0.54, 0.48)` above the footer card).
    - **Test & Verification**: Added assertions in `tests/design.test.ts` (`.site-footer .finale-surface`, `.catch-copy::before`), `tests/render.test.ts` (`footer.site-footer .footer-grid.finale-surface`), and `tests/scene.test.ts` (finale corridor keyframe bounds), and verified clear foreground contrast in Chrome at `390×844` (`#catch` dive, `#visit`, `<footer>`) and `1280×800` (`#visit`, `<footer>`).
+
+---
+
+## Code Review Rework (Round 2) — GLSL ES 3.00 Findings & Fixes
+
+Addressed the blocking GLSL ES 3.00 undefined-behavior finding from `docs/factory/WI-5/05-review.md` (`HEAD` `140dee7` / `43dfd1c`):
+
+1. **`src/client/scene/underwaterFinale.ts` (`lines 158, 184–191, 213, 231`)**:
+   - Line `184` (`SUN_RAYS_FRAGMENT`): replaced `exp(-pow((diag - center) / width, 2.0))` (negative base into `pow()`) with `float offset = (diag - center) / width; float beam = exp(-(offset * offset));`.
+   - Replaced all 4 reversed `smoothstep(hi, lo, x)` calls (`SHIMMER_FRAGMENT` line `158`, `SUN_RAYS_FRAGMENT` lines `190`–`191`, `PARTICLE_VERTEX` line `213`) with `(1.0 - smoothstep(lo, hi, x))` so `edge0 < edge1` everywhere.
+   - Line `231` (`PARTICLE_FRAGMENT`): defensively clamped `pow(max(1.0 - r2, 0.0), 1.8)`.
+2. **`src/client/scene/mirrorWater.ts` (`lines 145, 151–152, 183–184`)**:
+   - Line `145` (`MIRROR_WATER_FRAGMENT`): replaced `max(dot(viewDir, worldNormal), 0.0)` with `clamp(dot(viewDir, worldNormal), 0.0, 1.0)` so `1.0 - dot` cannot go negative from floating-point overshoot into `pow(..., 3.0)`.
+   - Replaced all 4 reversed `smoothstep(hi, lo, x)` calls (`MIRROR_WATER_FRAGMENT` lines `151`–`152`, `UNDERWATER_CEILING_FRAGMENT` lines `183`–`184`) with `(1.0 - smoothstep(lo, hi, x))`.
+3. **`tests/scene.test.ts`**:
+   - Added a `ShaderMaterial` regression test inspecting all custom shaders from `createMirrorWater()` and `createUnderwaterFinale()` (`reflector`, `ceilingMesh`, `edgeMasks[0..3]`, `shimmerMesh`, `sunRaysMesh`, `particles`), verifying `>= 10` numeric `smoothstep(a, b, ...)` calls all satisfy `a < b`, zero `pow(..., 2.0)` calls remain on signed expressions, and the clamped `pow` / `offset * offset` forms are present.
+4. **Verification**:
+   - `npm run lint:design`: exited `0` (`0` errors, `0` warnings).
+   - `npm test`: exited `0` (`5` files, `97/97` tests passing, `24` in `tests/scene.test.ts`).
+   - `npm run build`: `tsc --noEmit && vite build` exited `0` (`dist/assets/coastalScene-TfsAhZcJ.js` `734.83 kB` / `188.70 kB` gz; `186,678 B` `gzip -9`).
 
 ---
 
