@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
-WI-5 cinematic fish motion update, targeting version `2.1.0`, upgrading the 3D European sea bream to skeletal bone-driven swimming, keyframed full-page scroll choreography, planar mirror hero water, an underwater finale behind Visit us and Footer, and adaptive resolution scaling.
+WI-5 cinematic fish motion update, targeting version `2.1.0` (see `docs/factory/WI-5/07-release-notes.md` and `docs/factory/WI-5/04-implementation.md`), upgrading the 3D European sea bream to skeletal bone-driven swimming, keyframed full-page scroll choreography, planar mirror hero water, an underwater finale behind Visit us and Footer, and adaptive resolution scaling.
 
 ### Added
 
