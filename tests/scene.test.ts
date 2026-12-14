@@ -1600,6 +1600,80 @@ describe('underwater finale module and backdrop loader', () => {
       }
     }
   });
+
+  it('uses portable GLSL ES 3.00 smoothstep(a < b) and non-negative pow() across all mirror water and underwater finale ShaderMaterials', () => {
+    const tex = new Texture();
+    const water = createMirrorWater({
+      isMobile: false,
+      seaSurfaceColor: '#0e4a5c',
+      seaRefractionColor: '#071724',
+      seaCausticColor: '#b6e8f0',
+      reflectivity: 0.6,
+      flowSpeed: 0.025,
+      causticStrength: 0.24,
+    });
+    const finale = createUnderwaterFinale({
+      isMobile: false,
+      backdropTexture: tex,
+      edgeMaskColor: '#040e17',
+      cyanColor: '#3cc8e0',
+      violetColor: '#7a5ce0',
+      raysColor: '#b6e8f0',
+      shimmerOpacity: 0.42,
+      raysOpacity: 0.36,
+      cyanIntensity: 28,
+      violetIntensity: 22,
+    });
+
+    try {
+      const reflectorMat = water.reflector.material as ShaderMaterial;
+      const ceilingMat = water.ceilingMesh.material as ShaderMaterial;
+      const edgeMats = finale.edgeMasks.map((m) => m.material as ShaderMaterial);
+      const shimmerMat = finale.shimmerMesh.material as ShaderMaterial;
+      const raysMat = finale.sunRaysMesh.material as ShaderMaterial;
+      const particleMat = finale.particles.material as ShaderMaterial;
+
+      const materials: Array<{ name: string; mat: ShaderMaterial }> = [
+        { name: 'reflector', mat: reflectorMat },
+        { name: 'ceilingMesh', mat: ceilingMat },
+        ...edgeMats.map((mat, idx) => ({ name: `edgeMasks[${idx}]`, mat })),
+        { name: 'shimmerMesh', mat: shimmerMat },
+        { name: 'sunRaysMesh', mat: raysMat },
+        { name: 'particles', mat: particleMat },
+      ];
+
+      let smoothstepCount = 0;
+      const smoothstepRe = /smoothstep\(\s*([+-]?\d*\.?\d+)\s*,\s*([+-]?\d*\.?\d+)\s*,/g;
+      const signedSquarePowRe = /pow\s*\([^;]*,\s*2\.0\s*\)/;
+
+      for (const { name, mat } of materials) {
+        expect(mat).toBeInstanceOf(ShaderMaterial);
+        for (const [stage, src] of [
+          ['vertexShader', mat.vertexShader],
+          ['fragmentShader', mat.fragmentShader],
+        ] as const) {
+          expect(src, `${name}.${stage} signed square pow`).not.toMatch(signedSquarePowRe);
+          for (const match of src.matchAll(smoothstepRe)) {
+            smoothstepCount += 1;
+            const edge0 = Number(match[1]);
+            const edge1 = Number(match[2]);
+            expect(edge0, `${name}.${stage} smoothstep(${edge0}, ${edge1})`).toBeLessThan(edge1);
+          }
+        }
+      }
+
+      expect(smoothstepCount).toBeGreaterThanOrEqual(10);
+      expect(raysMat.fragmentShader).toContain('exp(-(offset * offset))');
+      expect(raysMat.fragmentShader).not.toContain('pow(');
+      expect(particleMat.fragmentShader).toContain('pow(max(1.0 - r2, 0.0), 1.8)');
+      expect(reflectorMat.fragmentShader).toContain(
+        'pow(1.0 - clamp(dot(viewDir, worldNormal), 0.0, 1.0), 3.0)',
+      );
+    } finally {
+      water.dispose();
+      finale.dispose();
+    }
+  });
 });
 
 describe('desktop-only EffectComposer post-processing', () => {

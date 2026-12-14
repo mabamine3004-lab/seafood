@@ -142,14 +142,14 @@ void main() {
 
   vec3 viewDir = normalize(cameraPosition - vWorldPos);
   vec3 worldNormal = normalize(vec3(rippleNormal.x * 0.35, 1.0, rippleNormal.y * 0.35));
-  float fresnel = pow(1.0 - max(dot(viewDir, worldNormal), 0.0), 3.0);
+  float fresnel = pow(1.0 - clamp(dot(viewDir, worldNormal), 0.0, 1.0), 3.0);
 
   vec3 waterBase = mix(color, uRefractionColor, clamp(fresnel * 0.75, 0.0, 1.0));
   float reflMix = clamp(uReflectivity * (0.45 + 0.55 * fresnel), 0.0, 0.92);
   vec3 finalColor = mix(waterBase, reflected.rgb, reflMix);
 
-  float edgeX = smoothstep(0.0, 0.22, vPlaneUv.x) * smoothstep(1.0, 0.78, vPlaneUv.x);
-  float edgeY = smoothstep(0.0, 0.24, vPlaneUv.y) * smoothstep(1.0, 0.55, vPlaneUv.y);
+  float edgeX = smoothstep(0.0, 0.22, vPlaneUv.x) * (1.0 - smoothstep(0.78, 1.0, vPlaneUv.x));
+  float edgeY = smoothstep(0.0, 0.24, vPlaneUv.y) * (1.0 - smoothstep(0.55, 1.0, vPlaneUv.y));
   float alpha = edgeX * edgeY * uOpacity;
 
   gl_FragColor = vec4(finalColor, alpha);
@@ -180,8 +180,8 @@ void main() {
   float waveA = sin(p.x * 1.4 + uTime * 1.1 + cos(p.y * 1.2 - uTime * 0.8));
   float waveB = cos(p.y * 1.7 - uTime * 0.9 + sin(p.x * 1.5 + uTime * 0.7));
   float caustic = smoothstep(0.35, 0.98, (waveA * 0.5 + waveB * 0.5) * 0.5 + 0.5);
-  float edgeX = smoothstep(0.0, 0.25, vPlaneUv.x) * smoothstep(1.0, 0.75, vPlaneUv.x);
-  float edgeY = smoothstep(0.0, 0.28, vPlaneUv.y) * smoothstep(1.0, 0.72, vPlaneUv.y);
+  float edgeX = smoothstep(0.0, 0.25, vPlaneUv.x) * (1.0 - smoothstep(0.75, 1.0, vPlaneUv.x));
+  float edgeY = smoothstep(0.0, 0.28, vPlaneUv.y) * (1.0 - smoothstep(0.72, 1.0, vPlaneUv.y));
   float alpha = edgeX * edgeY * (0.14 + uCausticStrength * 1.2 * caustic) * uOpacity;
   gl_FragColor = vec4(uCausticColor * (0.45 + 0.75 * caustic), alpha);
 

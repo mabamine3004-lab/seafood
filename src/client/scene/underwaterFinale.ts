@@ -155,7 +155,7 @@ varying vec2 vUv;
 
 void main() {
   float topMask = smoothstep(0.28, 0.96, vUv.y);
-  float edgeX = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+  float edgeX = smoothstep(0.0, 0.16, vUv.x) * (1.0 - smoothstep(0.84, 1.0, vUv.x));
   float w1 = sin(vUv.x * 16.0 + uTime * 0.85 + cos(vUv.y * 9.0 - uTime * 0.55));
   float w2 = cos(vUv.x * 23.0 - uTime * 0.65 + sin(vUv.y * 13.0 + uTime * 0.45));
   float shimmer = smoothstep(0.2, 0.98, (w1 * 0.5 + w2 * 0.5) * 0.5 + 0.5);
@@ -181,13 +181,14 @@ void main() {
     float fi = float(i);
     float center = fi * 0.145 - 0.14;
     float width = 0.042 + 0.012 * sin(fi * 2.1 + uTime * 0.4);
-    float beam = exp(-pow((diag - center) / width, 2.0));
+    float offset = (diag - center) / width;
+    float beam = exp(-(offset * offset));
     float pulse = 0.72 + 0.28 * sin(uTime * 0.55 + fi * 1.4);
     rays += beam * pulse;
   }
 
-  float verticalFade = smoothstep(0.06, 0.45, vUv.y) * smoothstep(1.0, 0.68, vUv.y * 0.95);
-  float horizFade = smoothstep(0.0, 0.15, vUv.x) * smoothstep(1.0, 0.85, vUv.x);
+  float verticalFade = smoothstep(0.06, 0.45, vUv.y) * (1.0 - smoothstep(0.68, 1.0, vUv.y * 0.95));
+  float horizFade = smoothstep(0.0, 0.15, vUv.x) * (1.0 - smoothstep(0.85, 1.0, vUv.x));
   float alpha = clamp(rays * 0.48, 0.0, 1.0) * verticalFade * horizFade * uOpacity;
 
   gl_FragColor = vec4(uColor, alpha);
@@ -209,7 +210,7 @@ void main() {
   pos.y = mod(pos.y + uTime * 0.11 + aPhase * 1.3 + 2.0, spanY) - 2.0;
   pos.x += sin(uTime * 0.45 + aPhase * 6.2831) * 0.12;
 
-  float edgeFade = smoothstep(-2.0, -1.3, pos.y) * smoothstep(2.0, 1.3, pos.y);
+  float edgeFade = smoothstep(-2.0, -1.3, pos.y) * (1.0 - smoothstep(1.3, 2.0, pos.y));
   vAlpha = edgeFade * (0.45 + 0.4 * sin(uTime * 0.9 + aPhase * 9.0));
 
   vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
@@ -227,7 +228,7 @@ void main() {
   vec2 cxy = 2.0 * gl_PointCoord - 1.0;
   float r2 = dot(cxy, cxy);
   if (r2 > 1.0) discard;
-  float soft = pow(1.0 - r2, 1.8);
+  float soft = pow(max(1.0 - r2, 0.0), 1.8);
   gl_FragColor = vec4(uColor, soft * vAlpha * uOpacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
